@@ -123,7 +123,7 @@ const HeroSection = () => {
               <div style={{ textAlign: "center", fontSize: "13px", color: "#8f8b7f", marginTop: "4px" }}>Security Research · Web3</div>
 
               <div style={{ display: "flex", justifyContent: "center", gap: "28px", margin: "22px 0", paddingTop: "20px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-                {[{ k: "6+", v: "Repos" }, { k: "11", v: "Langs" }, { k: "∞", v: "Commits" }].map((s) => (
+                {[{ k: "8", v: "Repos" }, { k: "11", v: "Langs" }, { k: "3", v: "Followers" }].map((s) => (
                   <div key={s.v} style={{ textAlign: "center" }}>
                     <div className="font-display" style={{ fontSize: "20px", fontWeight: 700, color: "#d97757" }}>{s.k}</div>
                     <div className="font-mono" style={{ fontSize: "10px", color: "#8f8b7f", marginTop: "2px" }}>{s.v}</div>

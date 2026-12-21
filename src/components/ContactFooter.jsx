@@ -148,23 +148,6 @@ export const ContactSection = () => {
               </div>
             </div>
 
-            {/* Spotify soundtrack — pick a track */}
-            <div style={{ marginTop: "36px" }}>
-              <div className="kicker" style={{ color: "#8f8b7f", fontSize: "11px", marginBottom: "14px" }}>
-                Soundtrack · pick what to play
-              </div>
-              <iframe
-                title="Spotify player"
-                src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0"
-                width="100%"
-                height="352"
-                frameBorder="0"
-                allowFullScreen
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                style={{ borderRadius: "16px", border: "1px solid rgba(255,255,255,0.07)" }}
-              />
-            </div>
           </motion.div>
 
           <motion.form {...fadeInUp} transition={{ ...fadeInUp.transition, delay: 0.18 }} onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
