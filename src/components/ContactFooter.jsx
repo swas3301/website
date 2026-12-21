@@ -97,7 +97,7 @@ export const ContactSection = () => {
           <motion.div {...fadeInUp} transition={{ ...fadeInUp.transition, delay: 0.1 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: "26px" }}>
               {[
-                { icon: Mail, label: "Email", value: "contactswas3301@gmail.com" },
+                { icon: Mail, label: "Email", value: "swastiksinha380@gmail.com", href: "mailto:swastiksinha380@gmail.com" },
                 { icon: MapPin, label: "Location", value: "Remote · Worldwide" },
                 { icon: Clock, label: "Availability", value: "Open for projects" },
               ].map((item) => (
@@ -107,7 +107,19 @@ export const ContactSection = () => {
                   </div>
                   <div>
                     <div className="kicker" style={{ color: "#8f8b7f", fontSize: "11px" }}>{item.label}</div>
-                    <div style={{ color: "#edebe3", fontSize: "16px", marginTop: "4px" }}>{item.value}</div>
+                    {item.href ? (
+                      <a
+                        href={item.href}
+                        className="link-underline"
+                        style={{ color: "#edebe3", fontSize: "16px", marginTop: "4px", display: "inline-block", textDecoration: "none" }}
+                        onMouseEnter={(e) => (e.currentTarget.style.color = "#e8906f")}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = "#edebe3")}
+                      >
+                        {item.value}
+                      </a>
+                    ) : (
+                      <div style={{ color: "#edebe3", fontSize: "16px", marginTop: "4px" }}>{item.value}</div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -134,6 +146,24 @@ export const ContactSection = () => {
                   );
                 })}
               </div>
+            </div>
+
+            {/* Spotify soundtrack — pick a track */}
+            <div style={{ marginTop: "36px" }}>
+              <div className="kicker" style={{ color: "#8f8b7f", fontSize: "11px", marginBottom: "14px" }}>
+                Soundtrack · pick what to play
+              </div>
+              <iframe
+                title="Spotify player"
+                src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0"
+                width="100%"
+                height="352"
+                frameBorder="0"
+                allowFullScreen
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                style={{ borderRadius: "16px", border: "1px solid rgba(255,255,255,0.07)" }}
+              />
             </div>
           </motion.div>
 
