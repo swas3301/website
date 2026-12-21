@@ -1,110 +1,143 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Terminal } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 
-const navLinks = [
-  { name: 'About', href: '#about' },
-  { name: 'Arsenal', href: '#skills' },
-  { name: 'Projects', href: '#projects' },
-  { name: 'Contact', href: '#contact' },
+const navItems = [
+  { label: "About", href: "#about" },
+  { label: "Skills", href: "#skills" },
+  { label: "Work", href: "#projects" },
+  { label: "Contact", href: "#contact" },
 ];
 
 const Header = () => {
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const scrollTo = (href) => {
-    setMobileOpen(false);
-    const el = document.querySelector(href);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  const go = (href) => {
+    setOpen(false);
+    document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
-    <header
-      className={`fixed top-0 w-full z-50 transition-all duration-500 ${isScrolled ? 'bg-black/95 backdrop-blur-sm border-b border-white/10' : 'bg-transparent'
-        }`}
-      style={{ height: '80px' }}
+    <motion.header
+      initial={{ y: -40, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 50,
+        background: scrolled ? "rgba(26,25,23,0.82)" : "transparent",
+        backdropFilter: scrolled ? "blur(14px)" : "none",
+        borderBottom: scrolled ? "1px solid rgba(255,255,255,0.06)" : "1px solid transparent",
+        transition: "all 0.4s ease",
+      }}
     >
-      <div className="w-full h-full flex items-center justify-between" style={{ padding: '0 7.6923%' }}>
-        <motion.a
-          href="#"
-          onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-          className="flex items-center gap-2 no-underline"
-          whileHover={{ scale: 1.05 }}
+      <div
+        style={{
+          maxWidth: "1200px",
+          margin: "0 auto",
+          padding: "18px 32px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <button
+          onClick={() => go("#top")}
+          className="font-display"
+          style={{
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            color: "#edebe3",
+            fontSize: "22px",
+            fontWeight: 600,
+            letterSpacing: "-0.02em",
+          }}
         >
-          <Terminal className="w-5 h-5" style={{ color: '#00FFD1' }} />
-          <span className="text-white font-semibold text-xl tracking-wider" style={{ fontFamily: "'Fira Code', monospace" }}>
-            <span style={{ color: '#00FFD1' }}>&lt;</span>swas3301<span style={{ color: '#00FFD1' }}>/&gt;</span>
-          </span>
-        </motion.a>
+          swas<span style={{ color: "#d97757" }}>3301</span>
+        </button>
 
-        <nav className="hidden md:flex items-center gap-8">
-          {navLinks.map((link) => (
+        <nav style={{ display: "flex", alignItems: "center", gap: "36px" }} className="hidden md:flex">
+          {navItems.map((item) => (
             <button
-              key={link.name}
-              onClick={() => scrollTo(link.href)}
-              className="bg-transparent border-none cursor-pointer text-[#4D4D4D] hover:text-white transition-colors duration-300"
-              style={{ fontFamily: "'Fira Code', monospace", fontSize: '16px' }}
+              key={item.label}
+              onClick={() => go(item.href)}
+              className="link-underline"
+              style={{
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: "#b8b4a8",
+                fontSize: "15px",
+                fontWeight: 500,
+                transition: "color 0.25s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "#edebe3")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = "#b8b4a8")}
             >
-              {link.name}
+              {item.label}
             </button>
           ))}
-          <motion.button
-            onClick={() => scrollTo('#contact')}
-            className="px-6 py-3 font-medium cursor-pointer border-none"
-            style={{ background: '#00FFD1', color: '#000', fontFamily: "'Fira Code', monospace", fontSize: '15px', borderRadius: '0px' }}
-            whileHover={{ background: 'rgba(0,255,209,0.15)', color: '#00FFD1' }}
-            whileTap={{ scale: 0.98 }}
+          <button
+            onClick={() => go("#contact")}
+            style={{
+              background: "#d97757",
+              color: "#1a1917",
+              border: "none",
+              cursor: "pointer",
+              padding: "10px 22px",
+              borderRadius: "999px",
+              fontSize: "14px",
+              fontWeight: 600,
+              transition: "all 0.25s ease",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "#e8906f")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "#d97757")}
           >
-            Let's Build
-          </motion.button>
+            Let's talk
+          </button>
         </nav>
 
+        {/* Mobile toggle */}
         <button
-          className="md:hidden text-white bg-transparent border-none cursor-pointer p-2"
-          onClick={() => setMobileOpen(!mobileOpen)}
+          onClick={() => setOpen(!open)}
+          className="md:hidden"
+          aria-label="Menu"
+          style={{ background: "none", border: "none", cursor: "pointer", color: "#edebe3", display: "flex", flexDirection: "column", gap: "5px" }}
         >
-          {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+          <span style={{ width: "24px", height: "2px", background: "#edebe3", display: "block" }} />
+          <span style={{ width: "24px", height: "2px", background: "#edebe3", display: "block" }} />
         </button>
       </div>
 
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-black/95 backdrop-blur-sm border-b border-white/10 overflow-hidden"
-          >
-            <nav className="flex flex-col p-6 gap-4">
-              {navLinks.map((link) => (
-                <button
-                  key={link.name}
-                  onClick={() => scrollTo(link.href)}
-                  className="text-left text-lg bg-transparent border-none cursor-pointer py-2 text-[#4D4D4D] hover:text-white transition-colors"
-                  style={{ fontFamily: "'Fira Code', monospace" }}
-                >
-                  {link.name}
-                </button>
-              ))}
-              <button
-                onClick={() => scrollTo('#contact')}
-                className="px-6 py-3 text-black font-medium cursor-pointer border-none mt-2 w-full"
-                style={{ background: '#00FFD1', fontFamily: "'Fira Code', monospace", borderRadius: '0px' }}
-              >
-                Let's Build
-              </button>
-            </nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </header>
+      {open && (
+        <motion.nav
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          className="md:hidden"
+          style={{ background: "rgba(26,25,23,0.97)", padding: "12px 32px 24px", display: "flex", flexDirection: "column", gap: "4px" }}
+        >
+          {navItems.map((item) => (
+            <button
+              key={item.label}
+              onClick={() => go(item.href)}
+              style={{ background: "none", border: "none", textAlign: "left", cursor: "pointer", color: "#b8b4a8", fontSize: "17px", fontWeight: 500, padding: "12px 0" }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </motion.nav>
+      )}
+    </motion.header>
   );
 };
 

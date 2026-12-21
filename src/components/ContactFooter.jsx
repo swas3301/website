@@ -1,19 +1,20 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Send, Mail, Clock, MapPin, Linkedin, Twitter, Youtube, Instagram, Facebook, MessageSquare, Globe, ArrowUp } from 'lucide-react';
-import { Input } from './ui/input';
-import { Textarea } from './ui/textarea';
-import { socialLinks } from '../data/mock';
-import { toast } from 'sonner';
+import React, { useState } from "react";
+import { motion } from "framer-motion";
+import { Send, Mail, MapPin, Clock, Github, Linkedin, Twitter, Youtube, Instagram, Facebook, MessageSquare, Globe, ArrowUp } from "lucide-react";
+import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
+import { socialLinks } from "../data/mock";
+import { toast } from "sonner";
 
 const fadeInUp = {
-  initial: { opacity: 0, y: 30 },
+  initial: { opacity: 0, y: 28 },
   whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '-80px' },
-  transition: { duration: 0.6 },
+  viewport: { once: true, margin: "-80px" },
+  transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] },
 };
 
 const iconMap = {
+  GitHub: Github,
   Discord: MessageSquare,
   LinkedIn: Linkedin,
   X: Twitter,
@@ -23,107 +24,98 @@ const iconMap = {
   Facebook: Facebook,
 };
 
+const inputClass =
+  "w-full rounded-xl border-white/10 bg-[#1a1917] text-[#edebe3] placeholder:text-[#6f6b60] focus-visible:ring-1 focus-visible:ring-[#d97757] focus-visible:border-[#d97757]";
+
 export const ContactSection = () => {
-  const [form, setForm] = useState({ name: '', email: '', message: '' });
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [sending, setSending] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.message) {
-      toast.error('Please fill in all fields');
+      toast.error("Please fill in all fields");
       return;
     }
 
-    const webhookUrl = 'https://discord.com/api/webhooks/1470798673297412196/mSLznY4wEiLoKPr3HjQruCjJCWZEX_BIflW1go0UxDkadQ4Q0IV_jWol8ozrVvB5IExp';
-
+    const webhookUrl = "https://discord.com/api/webhooks/1470798673297412196/mSLznY4wEiLoKPr3HjQruCjJCWZEX_BIflW1go0UxDkadQ4Q0IV_jWol8ozrVvB5IExp";
     setSending(true);
 
     try {
-      // Format message as Discord embed
       const payload = {
         embeds: [{
-          title: '📬 New Contact Form Submission',
-          color: 0x00FFD1, // Cyan color matching the theme
+          title: "📬 New Contact Form Submission",
+          color: 0xd97757,
           fields: [
-            {
-              name: '👤 Name',
-              value: form.name,
-              inline: true
-            },
-            {
-              name: '📧 Email',
-              value: form.email,
-              inline: true
-            },
-            {
-              name: '💬 Message',
-              value: form.message,
-              inline: false
-            }
+            { name: "👤 Name", value: form.name, inline: true },
+            { name: "📧 Email", value: form.email, inline: true },
+            { name: "💬 Message", value: form.message, inline: false },
           ],
           timestamp: new Date().toISOString(),
-          footer: {
-            text: 'Portfolio Contact Form'
-          }
-        }]
+          footer: { text: "Portfolio Contact Form" },
+        }],
       };
 
       const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (response.ok) {
-        toast.success('Message transmitted successfully!');
-        setForm({ name: '', email: '', message: '' });
+        toast.success("Message sent — I'll be in touch soon.");
+        setForm({ name: "", email: "", message: "" });
       } else {
-        throw new Error('Failed to send message');
+        throw new Error("Failed to send message");
       }
     } catch (error) {
-      console.error('Error sending message:', error);
-      toast.error('Failed to send message. Please try again or contact via email.');
+      console.error("Error sending message:", error);
+      toast.error("Failed to send. Try again or email me directly.");
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <section id="contact" className="relative py-32" style={{ background: '#000', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-      <div className="max-w-6xl mx-auto" style={{ padding: '0 7.6923%' }}>
-        <motion.div {...fadeInUp} className="mb-16">
-          <p style={{ color: '#00FFD1', fontFamily: "'Fira Code', monospace", fontSize: '14px' }} className="mb-3">{'// 004'}</p>
-          <h2 className="font-bold" style={{ fontFamily: "'Fira Code', monospace", fontSize: 'clamp(32px, 5vw, 42px)', color: '#FFF' }}>
-            Contact<span style={{ color: '#00FFD1' }}>.</span>
+    <section id="contact" style={{ padding: "120px 0", background: "#1f1d1a", borderTop: "1px solid rgba(255,255,255,0.05)" }}>
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "0 32px" }}>
+        <motion.div {...fadeInUp} style={{ marginBottom: "56px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px", marginBottom: "18px" }}>
+            <span className="kicker">04</span>
+            <span style={{ width: "40px", height: "1px", background: "rgba(217,119,87,0.5)" }} />
+            <span className="kicker" style={{ color: "#8f8b7f" }}>Contact</span>
+          </div>
+          <h2 className="font-display" style={{ fontSize: "clamp(32px, 5vw, 52px)", fontWeight: 600, color: "#f4f2ea", margin: 0, lineHeight: 1.05 }}>
+            Let's build something <span style={{ fontStyle: "italic", color: "#d97757" }}>together</span>
           </h2>
-          <p className="mt-4" style={{ color: 'rgba(255,255,255,0.5)', fontFamily: "'Inter', sans-serif", fontSize: '18px' }}>
-            Interested in collaborating? Let's build something extraordinary.
+          <p style={{ marginTop: "18px", color: "#9f9b8f", fontSize: "18px", maxWidth: "520px", lineHeight: 1.6 }}>
+            Open to Web3, DeFi, and backend collaborations. Drop a message and I'll get back to you.
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
-          <motion.div {...fadeInUp} transition={{ delay: 0.1 }} className="space-y-8">
-            {[
-              { icon: Mail, label: 'Email', value: 'contactswas3301@gmail.com' },
-              { icon: MapPin, label: 'Location', value: 'Decentralized' },
-              { icon: Clock, label: 'Availability', value: 'Open for projects' },
-            ].map((item) => (
-              <div key={item.label} className="flex items-start gap-4">
-                <div className="p-3" style={{ background: 'rgba(0,255,209,0.08)' }}>
-                  <item.icon size={20} style={{ color: '#00FFD1' }} />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "48px" }} className="contact-grid">
+          <motion.div {...fadeInUp} transition={{ ...fadeInUp.transition, delay: 0.1 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "26px" }}>
+              {[
+                { icon: Mail, label: "Email", value: "contactswas3301@gmail.com" },
+                { icon: MapPin, label: "Location", value: "Remote · Worldwide" },
+                { icon: Clock, label: "Availability", value: "Open for projects" },
+              ].map((item) => (
+                <div key={item.label} style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+                  <div style={{ padding: "12px", background: "rgba(217,119,87,0.1)", borderRadius: "12px", display: "flex" }}>
+                    <item.icon size={20} style={{ color: "#d97757" }} />
+                  </div>
+                  <div>
+                    <div className="kicker" style={{ color: "#8f8b7f", fontSize: "11px" }}>{item.label}</div>
+                    <div style={{ color: "#edebe3", fontSize: "16px", marginTop: "4px" }}>{item.value}</div>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm mb-1" style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace" }}>{item.label}</p>
-                  <p style={{ color: '#FFF', fontFamily: "'Inter', sans-serif", fontSize: '16px' }}>{item.value}</p>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
 
-            <div className="pt-4">
-              <p className="text-sm mb-4" style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace" }}>// connect</p>
-              <div className="flex flex-wrap gap-3">
+            <div style={{ marginTop: "36px" }}>
+              <div className="kicker" style={{ color: "#8f8b7f", fontSize: "11px", marginBottom: "14px" }}>Connect</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 {socialLinks.map((link) => {
                   const Icon = iconMap[link.name] || Globe;
                   return (
@@ -132,11 +124,12 @@ export const ContactSection = () => {
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-3 flex items-center justify-center border border-white/[0.08] hover:border-[#00FFD1]/40 transition-colors duration-400"
-                      style={{ background: 'rgba(255,255,255,0.05)' }}
                       title={link.name}
+                      style={{ padding: "12px", display: "flex", borderRadius: "12px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", transition: "all 0.25s ease" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(217,119,87,0.4)")}
+                      onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.07)")}
                     >
-                      <Icon size={18} style={{ color: 'rgba(255,255,255,0.6)' }} />
+                      <Icon size={18} style={{ color: "#a7a397" }} />
                     </a>
                   );
                 })}
@@ -144,48 +137,27 @@ export const ContactSection = () => {
             </div>
           </motion.div>
 
-          <motion.form {...fadeInUp} transition={{ delay: 0.2 }} onSubmit={handleSubmit} className="space-y-6">
+          <motion.form {...fadeInUp} transition={{ ...fadeInUp.transition, delay: 0.18 }} onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
             <div>
-              <label className="block text-sm mb-2" style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace" }}>// name</label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Enter your name"
-                className="w-full rounded-none border-white/10 bg-[#0a0a0a] text-white placeholder:text-[#4D4D4D] focus-visible:ring-1 focus-visible:ring-[#00FFD1] focus-visible:border-[#00FFD1]"
-                style={{ fontFamily: "'Fira Code', monospace", fontSize: '14px', padding: '14px 16px', height: 'auto' }}
-              />
+              <label style={{ display: "block", fontSize: "14px", color: "#9f9b8f", marginBottom: "8px" }}>Name</label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" className={inputClass} style={{ fontSize: "15px", padding: "14px 16px", height: "auto" }} />
             </div>
             <div>
-              <label className="block text-sm mb-2" style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace" }}>// email</label>
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="Enter your email"
-                className="w-full rounded-none border-white/10 bg-[#0a0a0a] text-white placeholder:text-[#4D4D4D] focus-visible:ring-1 focus-visible:ring-[#00FFD1] focus-visible:border-[#00FFD1]"
-                style={{ fontFamily: "'Fira Code', monospace", fontSize: '14px', padding: '14px 16px', height: 'auto' }}
-              />
+              <label style={{ display: "block", fontSize: "14px", color: "#9f9b8f", marginBottom: "8px" }}>Email</label>
+              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@email.com" className={inputClass} style={{ fontSize: "15px", padding: "14px 16px", height: "auto" }} />
             </div>
             <div>
-              <label className="block text-sm mb-2" style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace" }}>// message</label>
-              <Textarea
-                value={form.message}
-                onChange={(e) => setForm({ ...form, message: e.target.value })}
-                placeholder="Describe your project or idea..."
-                rows={5}
-                className="w-full rounded-none border-white/10 bg-[#0a0a0a] text-white placeholder:text-[#4D4D4D] focus-visible:ring-1 focus-visible:ring-[#00FFD1] focus-visible:border-[#00FFD1] resize-none"
-                style={{ fontFamily: "'Fira Code', monospace", fontSize: '14px', padding: '14px 16px' }}
-              />
+              <label style={{ display: "block", fontSize: "14px", color: "#9f9b8f", marginBottom: "8px" }}>Message</label>
+              <Textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Tell me about your project..." rows={5} className={`${inputClass} resize-none`} style={{ fontSize: "15px", padding: "14px 16px" }} />
             </div>
             <motion.button
               type="submit"
               disabled={sending}
-              className="px-8 py-4 font-medium flex items-center gap-3 cursor-pointer border-none w-full justify-center disabled:opacity-50"
-              style={{ background: '#00FFD1', color: '#000', fontFamily: "'Fira Code', monospace", fontSize: '16px', borderRadius: 0, minHeight: '56px' }}
-              whileHover={{ boxShadow: '0 0 30px rgba(0,255,209,0.3)' }}
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px", background: "#d97757", color: "#1a1917", border: "none", cursor: "pointer", padding: "16px 28px", borderRadius: "999px", fontSize: "16px", fontWeight: 600, marginTop: "6px", opacity: sending ? 0.6 : 1 }}
+              whileHover={{ scale: sending ? 1 : 1.01 }}
               whileTap={{ scale: 0.98 }}
             >
-              {sending ? 'Transmitting...' : 'Send Message'} <Send size={16} />
+              {sending ? "Sending..." : "Send message"} <Send size={16} />
             </motion.button>
           </motion.form>
         </div>
@@ -196,29 +168,23 @@ export const ContactSection = () => {
 
 /* ============ FOOTER ============ */
 export const Footer = () => (
-  <footer className="py-12 relative" style={{ background: '#000', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-    <div className="max-w-6xl mx-auto" style={{ padding: '0 7.6923%' }}>
-      <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex items-center gap-2">
-          <span style={{ color: '#00FFD1', fontFamily: "'Fira Code', monospace", fontSize: '14px' }}>
-            {'<'}swas3301{'/>'}
-          </span>
-          <span style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace", fontSize: '13px' }}>
-            // END_OF_TRANSMISSION
-          </span>
-        </div>
-
-        <p style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace", fontSize: '12px' }}>
-          swas3301 {new Date().getFullYear()} | All rights reserved
-        </p>
-
-        <button
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="p-3 cursor-pointer bg-transparent border border-white/[0.08] hover:border-[#00FFD1]/40 transition-colors duration-400"
-        >
-          <ArrowUp size={16} style={{ color: 'rgba(255,255,255,0.6)' }} />
-        </button>
+  <footer style={{ padding: "44px 0", background: "#1a1917", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+    <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "0 32px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "20px" }}>
+      <div className="font-display" style={{ fontSize: "18px", fontWeight: 600, color: "#edebe3" }}>
+        swas<span style={{ color: "#d97757" }}>3301</span>
       </div>
+      <p style={{ color: "#6f6b60", fontSize: "14px" }}>
+        © {new Date().getFullYear()} swas3301 · Built with care.
+      </p>
+      <button
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        style={{ padding: "12px", cursor: "pointer", background: "transparent", borderRadius: "12px", border: "1px solid rgba(255,255,255,0.08)", display: "flex", transition: "all 0.25s ease" }}
+        onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(217,119,87,0.4)")}
+        onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)")}
+        aria-label="Back to top"
+      >
+        <ArrowUp size={16} style={{ color: "#a7a397" }} />
+      </button>
     </div>
   </footer>
 );

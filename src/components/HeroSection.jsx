@@ -1,213 +1,186 @@
-import React, { useState, useEffect, Suspense, lazy, useMemo } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { ArrowRight, ChevronDown } from 'lucide-react';
-import { profileData } from '../data/mock';
+import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { ArrowRight, ArrowDown, Github, Sparkles } from "lucide-react";
+import { profileData } from "@/data/mock";
 
-const Spline = lazy(() => import('@splinetool/react-spline'));
-
-const TypeWriter = ({ words }) => {
-  const [index, setIndex] = useState(0);
-  const [text, setText] = useState('');
-  const [deleting, setDeleting] = useState(false);
-
+const RotatingRole = ({ roles }) => {
+  const [i, setI] = useState(0);
   useEffect(() => {
-    const word = words[index];
-    const timer = setTimeout(() => {
-      if (!deleting) {
-        setText(word.substring(0, text.length + 1));
-        if (text === word) setTimeout(() => setDeleting(true), 2000);
-      } else {
-        setText(word.substring(0, text.length - 1));
-        if (text === '') {
-          setDeleting(false);
-          setIndex((i) => (i + 1) % words.length);
-        }
-      }
-    }, deleting ? 40 : 80);
-    return () => clearTimeout(timer);
-  }, [text, deleting, index, words]);
-
+    const t = setInterval(() => setI((p) => (p + 1) % roles.length), 2400);
+    return () => clearInterval(t);
+  }, [roles.length]);
   return (
-    <span>
-      {text}<span className="animate-pulse" style={{ color: '#00FFD1' }}>_</span>
+    <span style={{ position: "relative", display: "inline-block" }}>
+      <motion.span
+        key={i}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="accent-gradient"
+        style={{ fontWeight: 600 }}
+      >
+        {roles[i]}
+      </motion.span>
     </span>
   );
 };
 
-const HeroSection = () => {
-  const { scrollY } = useScroll();
-  const opacity = useTransform(scrollY, [0, 500], [1, 0]);
-  const y = useTransform(scrollY, [0, 500], [0, 150]);
+const badges = [
+  { label: "Rust", top: "4%", left: "-6%", rot: "-8deg", delay: "0s" },
+  { label: "Solidity", top: "26%", right: "-10%", rot: "6deg", delay: "0.8s" },
+  { label: "Web3", bottom: "20%", left: "-10%", rot: "5deg", delay: "1.6s" },
+  { label: "Python", bottom: "2%", right: "-4%", rot: "-6deg", delay: "2.2s" },
+];
 
-  const hashLines = useMemo(
-    () =>
-      Array.from({ length: 30 }, (_, i) =>
-        `0x${Math.random().toString(16).slice(2, 10)}...${Math.random().toString(16).slice(2, 6)} | BLK_${(i + 4096).toString(16).toUpperCase()} | SHA256: ${Math.random().toString(16).slice(2, 18)}`
-      ),
-    []
-  );
+const HeroSection = () => {
+  const fade = (d = 0) => ({
+    initial: { opacity: 0, y: 24 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.8, delay: d, ease: [0.16, 1, 0.3, 1] },
+  });
 
   return (
-    <section id="hero" className="relative min-h-screen flex items-center overflow-hidden" style={{ background: '#000' }}>
-      {/* Grid bg */}
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(0,255,209,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,209,0.04) 1px, transparent 1px)',
-          backgroundSize: '60px 60px',
-        }}
-      />
+    <section id="top" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", padding: "120px 32px 80px", overflow: "hidden" }}>
+      {/* animated aurora background */}
+      <div className="aurora aurora-1" style={{ top: "6%", right: "4%" }} />
+      <div className="aurora aurora-2" style={{ bottom: "2%", left: "8%" }} />
+      <div className="aurora aurora-3" style={{ top: "40%", left: "42%" }} />
+      <div className="grid-overlay" />
 
-      {/* Hash scroll bg */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="hash-scroll absolute w-full"
-          style={{ opacity: 0.025, color: '#00FFD1', fontFamily: "'Fira Code', monospace", fontSize: '11px', lineHeight: 2 }}
-        >
-          {hashLines.map((line, i) => (
-            <div key={i} className="whitespace-nowrap">{line}</div>
-          ))}
-          {hashLines.map((line, i) => (
-            <div key={`d-${i}`} className="whitespace-nowrap">{line}</div>
-          ))}
-        </div>
-      </div>
+      <div className="hero-grid" style={{ maxWidth: "1200px", margin: "0 auto", width: "100%", display: "grid", gridTemplateColumns: "1fr", gap: "64px", position: "relative", zIndex: 2 }}>
+        {/* Left content */}
+        <div style={{ maxWidth: "720px" }}>
+          <motion.div {...fade(0)} style={{ display: "inline-flex", alignItems: "center", gap: "10px", marginBottom: "28px", padding: "7px 14px 7px 12px", borderRadius: "999px", background: "rgba(217,119,87,0.08)", border: "1px solid rgba(217,119,87,0.2)" }}>
+            <span style={{ position: "relative", width: "8px", height: "8px", borderRadius: "50%", background: "#5bbf7b" }} className="pulse-ring" />
+            <span className="kicker" style={{ fontSize: "11px" }}>Available for work</span>
+          </motion.div>
 
-      <motion.div style={{ opacity, y }} className="relative z-10 w-full flex flex-col lg:flex-row items-center">
-        {/* Left */}
-        <div className="flex-1 pt-28 lg:pt-0" style={{ padding: '0 7.6923%' }}>
-          <motion.p
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2, duration: 0.6 }}
-            className="mb-6"
-            style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace", fontSize: '14px' }}
-          >
-            // WELCOME TO MY TERMINAL
-          </motion.p>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-            className="font-bold mb-4"
-            style={{
-              fontFamily: "'Fira Code', monospace",
-              fontSize: 'clamp(52px, 8vw, 80px)',
-              lineHeight: 1.05,
-              color: '#FFF',
-            }}
-          >
-            {profileData.name}
+          <motion.h1 {...fade(0.08)} className="font-display" style={{ fontSize: "clamp(44px, 7vw, 88px)", lineHeight: 1.0, fontWeight: 700, color: "#f4f2ea", margin: 0 }}>
+            Building secure,
+            <br />
+            thoughtful <span className="accent-gradient">systems</span>.
           </motion.h1>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6, duration: 0.6 }}
-            className="mb-6 h-10"
-            style={{ fontFamily: "'Fira Code', monospace", fontSize: 'clamp(18px, 2.5vw, 24px)', color: '#00FFD1' }}
-          >
-            <TypeWriter words={profileData.roles} />
-          </motion.div>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8, duration: 0.6 }}
-            className="text-lg mb-10 max-w-lg"
-            style={{ color: 'rgba(255,255,255,0.6)', fontFamily: "'Inter', sans-serif", lineHeight: 1.7 }}
-          >
-            {profileData.tagline}
+          <motion.p {...fade(0.16)} style={{ marginTop: "28px", fontSize: "clamp(18px, 2.2vw, 22px)", lineHeight: 1.6, color: "#b2aea2", maxWidth: "560px" }}>
+            I'm <span style={{ color: "#edebe3", fontWeight: 600 }}>swas3301</span> — a{" "}
+            <RotatingRole roles={profileData.roles} /> crafting crypto-integrated products, from e-commerce
+            platforms to full-scale Web3 applications.
           </motion.p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1, duration: 0.6 }}
-            className="flex flex-wrap gap-4"
-          >
-            <motion.button
-              whileHover={{ scale: 1.02, boxShadow: '0 0 30px rgba(0,255,209,0.3)' }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => document.querySelector('#projects')?.scrollIntoView({ behavior: 'smooth' })}
-              className="px-8 py-4 font-medium flex items-center gap-3 cursor-pointer border-none"
-              style={{ background: '#00FFD1', color: '#000', fontFamily: "'Fira Code', monospace", fontSize: '16px', borderRadius: 0, minHeight: '56px' }}
+          <motion.div {...fade(0.24)} style={{ marginTop: "40px", display: "flex", flexWrap: "wrap", gap: "16px" }}>
+            <button
+              onClick={() => document.querySelector("#projects")?.scrollIntoView({ behavior: "smooth" })}
+              style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "#d97757", color: "#1a1917", border: "none", cursor: "pointer", padding: "16px 28px", borderRadius: "999px", fontSize: "16px", fontWeight: 600, transition: "all 0.25s ease" }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = "#e8906f"; e.currentTarget.style.transform = "translateY(-2px)"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = "#d97757"; e.currentTarget.style.transform = "translateY(0)"; }}
             >
-              View Projects <ArrowRight size={18} />
-            </motion.button>
-            <motion.button
-              whileHover={{ background: '#FFF', color: '#000' }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => document.querySelector('#contact')?.scrollIntoView({ behavior: 'smooth' })}
-              className="px-8 py-4 font-medium flex items-center gap-3 cursor-pointer border-none"
-              style={{
-                background: 'rgba(255,255,255,0.08)',
-                color: '#FFF',
-                fontFamily: "'Fira Code', monospace",
-                fontSize: '16px',
-                borderRadius: 0,
-                minHeight: '56px',
-              }}
+              View my work <ArrowRight size={18} />
+            </button>
+            <a
+              href={profileData.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: "inline-flex", alignItems: "center", gap: "10px", textDecoration: "none", background: "transparent", color: "#edebe3", border: "1px solid rgba(255,255,255,0.16)", cursor: "pointer", padding: "16px 28px", borderRadius: "999px", fontSize: "16px", fontWeight: 500, transition: "all 0.25s ease" }}
+              onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(217,119,87,0.5)")}
+              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.16)")}
             >
-              Get In Touch
-            </motion.button>
+              <Github size={18} /> GitHub
+            </a>
           </motion.div>
 
-          {/* Mobile PFP */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 1.2 }}
-            className="mt-12 lg:hidden"
-          >
-            <div className="relative w-36 h-36">
-              <div className="absolute inset-0 rounded-full" style={{ background: 'rgba(0,255,209,0.15)', filter: 'blur(30px)', transform: 'scale(1.4)' }} />
-              <img src={profileData.image} alt="Profile" className="relative w-full h-full object-cover rounded-full border-2" style={{ borderColor: 'rgba(0,255,209,0.3)' }} />
-            </div>
+          <motion.div {...fade(0.32)} style={{ marginTop: "60px", display: "flex", gap: "48px", flexWrap: "wrap" }}>
+            {[{ k: "6+", v: "Shipped projects" }, { k: "11", v: "Languages" }, { k: "Web3", v: "Focus area" }].map((s) => (
+              <div key={s.v}>
+                <div className="font-display" style={{ fontSize: "34px", fontWeight: 700, color: "#edebe3" }}>{s.k}</div>
+                <div style={{ fontSize: "13px", color: "#8f8b7f", marginTop: "2px" }}>{s.v}</div>
+              </div>
+            ))}
           </motion.div>
         </div>
 
-        {/* Right - Spline + PFP overlay */}
-        <div className="hidden lg:flex flex-1 relative items-center justify-center" style={{ minHeight: '650px' }}>
-          <div className="absolute z-20" style={{ top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}>
-            <div className="float-animation">
-              <div className="relative">
-                <div className="absolute inset-0 rounded-full" style={{ background: 'rgba(0,255,209,0.12)', filter: 'blur(40px)', transform: 'scale(1.8)' }} />
-                <img
-                  src={profileData.image}
-                  alt="Profile"
-                  className="relative w-44 h-44 object-cover rounded-full border-2"
-                  style={{ borderColor: 'rgba(0,255,209,0.4)' }}
-                />
+        {/* Right visual — GitHub card + floating badges */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.9, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          className="hero-visual"
+          style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center" }}
+        >
+          <div className="float-soft" style={{ position: "relative", width: "320px", maxWidth: "88vw" }}>
+            {/* main card */}
+            <div style={{ position: "relative", padding: "32px", borderRadius: "28px", background: "linear-gradient(160deg, #262320, #1d1b18)", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 30px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)", zIndex: 2 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "22px" }}>
+                <span className="font-mono" style={{ fontSize: "12px", color: "#8f8b7f" }}>@swas3301</span>
+                <Github size={20} color="#d97757" />
               </div>
+
+              <div style={{ position: "relative", width: "fit-content", margin: "0 auto 22px" }}>
+                <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(217,119,87,0.3)", filter: "blur(26px)", transform: "scale(1.2)" }} />
+                <img src={profileData.image} alt="swas3301" style={{ position: "relative", width: "116px", height: "116px", borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(217,119,87,0.45)" }} />
+              </div>
+
+              <div className="font-display" style={{ textAlign: "center", fontSize: "26px", fontWeight: 700, color: "#f4f2ea" }}>{profileData.name}</div>
+              <div style={{ textAlign: "center", fontSize: "13px", color: "#8f8b7f", marginTop: "4px" }}>Security Research · Web3</div>
+
+              <div style={{ display: "flex", justifyContent: "center", gap: "28px", margin: "22px 0", paddingTop: "20px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+                {[{ k: "6+", v: "Repos" }, { k: "11", v: "Langs" }, { k: "∞", v: "Commits" }].map((s) => (
+                  <div key={s.v} style={{ textAlign: "center" }}>
+                    <div className="font-display" style={{ fontSize: "20px", fontWeight: 700, color: "#d97757" }}>{s.k}</div>
+                    <div className="font-mono" style={{ fontSize: "10px", color: "#8f8b7f", marginTop: "2px" }}>{s.v}</div>
+                  </div>
+                ))}
+              </div>
+
+              <a
+                href={profileData.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", textDecoration: "none", background: "rgba(217,119,87,0.12)", color: "#e8906f", border: "1px solid rgba(217,119,87,0.3)", borderRadius: "12px", padding: "12px", fontSize: "14px", fontWeight: 600, transition: "all 0.25s ease" }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(217,119,87,0.2)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(217,119,87,0.12)")}
+              >
+                <Github size={16} /> View GitHub profile
+              </a>
+            </div>
+
+            {/* floating tech badges */}
+            {badges.map((b) => (
+              <div
+                key={b.label}
+                className="badge-float font-mono"
+                style={{
+                  position: "absolute",
+                  top: b.top, bottom: b.bottom, left: b.left, right: b.right,
+                  "--rot": b.rot,
+                  animationDelay: b.delay,
+                  background: "rgba(32,30,27,0.9)",
+                  backdropFilter: "blur(8px)",
+                  border: "1px solid rgba(217,119,87,0.25)",
+                  borderRadius: "10px",
+                  padding: "8px 14px",
+                  fontSize: "13px",
+                  color: "#e8dfd3",
+                  boxShadow: "0 10px 30px rgba(0,0,0,0.4)",
+                  zIndex: 3,
+                  transform: `rotate(${b.rot})`,
+                }}
+              >
+                {b.label}
+              </div>
+            ))}
+
+            {/* sparkle accent */}
+            <div className="badge-float" style={{ position: "absolute", top: "-8%", right: "16%", animationDelay: "1.1s", zIndex: 3 }}>
+              <Sparkles size={22} color="#e8a06f" />
             </div>
           </div>
+        </motion.div>
+      </div>
 
-          <Suspense
-            fallback={
-              <div className="flex items-center justify-center w-full h-full">
-                <span style={{ color: '#4D4D4D', fontFamily: "'Fira Code', monospace", fontSize: '14px' }}>
-                  Initializing 3D...
-                </span>
-              </div>
-            }
-          >
-            <div style={{ width: '700px', height: '700px', overflow: 'visible', position: 'relative' }}>
-              <Spline scene="https://prod.spline.design/NbVmy6DPLhY-5Lvg/scene.splinecode" />
-            </div>
-          </Suspense>
-        </div>
-      </motion.div>
-
-      <motion.div
-        className="absolute bottom-8 left-1/2 z-10"
-        style={{ transform: 'translateX(-50%)' }}
-        animate={{ y: [0, 10, 0] }}
-        transition={{ duration: 2, repeat: Infinity }}
-      >
-        <ChevronDown size={24} style={{ color: '#4D4D4D' }} />
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} style={{ position: "absolute", bottom: "32px", left: "50%", transform: "translateX(-50%)", zIndex: 2 }}>
+        <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 1.8, repeat: Infinity }}>
+          <ArrowDown size={22} color="#6f6b60" />
+        </motion.div>
       </motion.div>
     </section>
   );

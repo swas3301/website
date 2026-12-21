@@ -9,6 +9,7 @@ export const profileData = {
   topics: ["DSA", "Smart Contracts", "System Design"],
   funFact: "Enjoys optimizing algorithms & ethically breaking blockchains",
   image: "/pfp.jpeg",
+  github: "https://github.com/swas3301",
   roles: [
     "Web3 Developer",
     "Cryptographer",
@@ -88,6 +89,7 @@ export const projectsData = [
 ];
 
 export const socialLinks = [
+  { name: "GitHub", url: "https://github.com/swas3301" },
   { name: "Discord", url: "#" },
   { name: "LinkedIn", url: "#" },
   { name: "X", url: "#" },
