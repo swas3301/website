@@ -6,6 +6,8 @@ import { profileData, projectsData } from "@/data/mock";
 import gallery from "@/data/gallery";
 
 const ART = `${process.env.PUBLIC_URL}/art`;
+// Painting above the text rather than beside it; App.css uses the same condition.
+const STACKED = "(max-width: 899px) and (min-height: 500px), (max-width: 559px)";
 const EASE = [0.7, 0, 0.2, 1];
 const count = projectsData.length;
 const artFor = (i) => gallery[i % gallery.length];
@@ -63,21 +65,34 @@ const Inside = ({ index, from, onMove, onClosed }) => {
   const dialog = useRef(null);
   const reduced = useReducedMotion();
   const [closing, setClosing] = useState(false);
-  const [wide, setWide] = useState(() => window.innerWidth >= 900);
+  const [wide, setWide] = useState(() => !window.matchMedia(STACKED).matches);
   const project = projectsData[index];
   const art = artFor(index);
 
   useEffect(() => {
     const el = dialog.current;
     const root = document.documentElement;
-    const resize = () => setWide(window.innerWidth >= 900);
+    const resize = () => setWide(!window.matchMedia(STACKED).matches);
     el.showModal();
     root.style.overflow = "hidden";
     window.addEventListener("resize", resize);
     return () => { root.style.overflow = ""; window.removeEventListener("resize", resize); el.close(); };
   }, []);
 
+  // Opening focuses the first link, which can scroll a short screen past the title.
+  useEffect(() => { dialog.current.scrollTop = 0; }, [index]);
+
   const close = useCallback(() => (reduced ? onClosed() : setClosing(true)), [reduced, onClosed]);
+  // Swipe sideways to walk to the next painting.
+  const touch = useRef(null);
+  const onTouchStart = (e) => { touch.current = e.touches.length === 1 ? e.touches[0] : null; };
+  const onTouchEnd = (e) => {
+    if (!touch.current) return;
+    const dx = e.changedTouches[0].clientX - touch.current.clientX;
+    const dy = e.changedTouches[0].clientY - touch.current.clientY;
+    touch.current = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) onMove(dx < 0 ? 1 : -1);
+  };
   const onKeyDown = (e) => {
     if (e.key === "ArrowRight") onMove(1);
     if (e.key === "ArrowLeft") onMove(-1);
@@ -89,7 +104,7 @@ const Inside = ({ index, from, onMove, onClosed }) => {
     : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight * 0.52 };
 
   return (
-    <dialog ref={dialog} className="inside" aria-labelledby="inside-title" onCancel={(e) => { e.preventDefault(); close(); }} onKeyDown={onKeyDown}>
+    <dialog ref={dialog} className="inside" aria-labelledby="inside-title" onCancel={(e) => { e.preventDefault(); close(); }} onKeyDown={onKeyDown} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <motion.div className="inside-dark" initial={{ opacity: 0 }} animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: reduced ? 0 : 0.6 }} />
       <motion.div
         className="inside-art"
@@ -130,11 +145,29 @@ const Inside = ({ index, from, onMove, onClosed }) => {
 
 const Gallery = () => {
   const [open, setOpen] = useState(null); // index of the project being visited
+  const [nearest, setNearest] = useState(0); // painting in the middle of the phone strip
   const wall = useRef(null);
   const visited = useRef(0);
 
   const enter = useCallback((i) => { visited.current = i; setOpen(i); }, []);
-  const move = useCallback((step) => setOpen((i) => { visited.current = (i + step + count) % count; return visited.current; }), []);
+  // On phones the wall is a strip that scrolls sideways; this centres one painting in it.
+  const show = useCallback((i, behavior) => {
+    const el = wall.current;
+    const card = el.children[i];
+    el.scrollTo({ left: card.offsetLeft - (el.clientWidth - card.clientWidth) / 2, behavior });
+  }, []);
+  const move = useCallback((step) => {
+    visited.current = (visited.current + step + count) % count;
+    show(visited.current, "instant");
+    setOpen(visited.current);
+  }, [show]);
+  const onScroll = () => {
+    const el = wall.current;
+    const middle = el.scrollLeft + el.clientWidth / 2;
+    const distance = (card) => Math.abs(card.offsetLeft + card.clientWidth / 2 - middle);
+    const cards = Array.from(el.children);
+    setNearest(cards.indexOf(cards.reduce((a, b) => (distance(b) < distance(a) ? b : a))));
+  };
   const closed = useCallback(() => setOpen(null), []);
   // Once the dialog is gone, leave the visitor at the painting they stepped out of.
   useEffect(() => {
@@ -150,12 +183,17 @@ const Gallery = () => {
 
   return (
     <>
-      <div ref={wall} className="wall">
+      <div ref={wall} className="wall" onScroll={onScroll}>
         {projectsData.map((p, i) => (
           <TiltIn key={p.id} offset={(i % 3) * 0.12}>
             <Work project={p} index={i} onOpen={enter} hidden={open === i} />
           </TiltIn>
         ))}
+      </div>
+      <div className="wall-nav">
+        <button onClick={() => show(nearest - 1, "smooth")} disabled={nearest === 0} aria-label="Previous painting"><ArrowLeft size={20} /></button>
+        <span>{nearest + 1} of {count}</span>
+        <button onClick={() => show(nearest + 1, "smooth")} disabled={nearest === count - 1} aria-label="Next painting"><ArrowRight size={20} /></button>
       </div>
       {open !== null && <Inside index={open} from={rect} onMove={move} onClosed={closed} />}
     </>

@@ -131,17 +131,24 @@ const EFFECTS = {
       s += d * rnd(0.6, 1.25);
     }
   },
-  // Electricity, opened and closed by the very flicker the shader draws.
+  // The arc of the intro, heard nowhere else: a faint sizzle that gathers with the very
+  // flicker the shader draws, then at `strike` one dry snap and a few weaker re-strikes.
   // `level` maps seconds into the effect to brightness; `flickerAt` is the shader time at t.
-  spark: (t, { dur, level, flickerAt }) => {
+  spark: (t, { dur, level, flickerAt, strike }) => {
     const gate = ctx.createGain();
     gate.gain.value = 0;
     gate.connect(bus);
     for (let s = 0; s < dur; s += 1 / 60) gate.gain.setValueAtTime(level(s) * sparkFlicker(flickerAt + s), t + s);
     gate.gain.setValueAtTime(0, t + dur);
-    tone(t, dur, { type: "sawtooth", from: 100, to: 118, points: [[0.01, 0.05], [dur, 0.05]], out: gate });
-    noise(t, dur, { type: "highpass", from: 3200, points: [[0.01, 0.2], [dur, 0.2]], out: gate });
-    crackle(t, dur, Math.round(dur * 34), 0.6, gate);
+    noise(t, dur, { from: 2400, to: 6800, q: 0.8, points: [[0.01, 0.1], [dur, 0.1]], out: gate });
+    crackle(t, dur, Math.round(dur * 30), 0.4, gate);
+    [[0, 1], [0.055, 0.4], [0.13, 0.55], [0.24, 0.25], [0.39, 0.14]].forEach(([after, force]) => {
+      const at = strike + after;
+      if (at < 0) return;
+      const side = pan(after ? rnd(-0.5, 0.5) : 0);
+      noise(t + at, 0.012, { type: "highpass", from: 2500, points: [[0.0008, 0.9 * force], [0.012, 0]], out: side });
+      noise(t + at, 0.15, { from: 7000, to: 650, q: 0.9, points: [[0.002, 0.7 * force], [0.03, 0.22 * force], [0.15, 0]], out: side });
+    });
   },
   // Ignition thump, a rush of air, then embers until the paint has finished burning in.
   burn: (t, { dur = 2.6 } = {}) => {
@@ -171,6 +178,7 @@ const scheduleIntro = () => {
     EFFECTS.spark(Math.max(soon, zero + sparkFrom), {
       dur: sparkTo - sparkFrom,
       flickerAt: sparkFrom,
+      strike: SPARK_AT - sparkFrom,
       level: (s) => { const at = sparkFrom + s; return at < SPARK_AT ? ((at - SPARK_AT + 0.6) / 0.6) ** 2 : 1 - (at - SPARK_AT) / 0.7; },
     });
   }

@@ -70,7 +70,6 @@ const HeroSection = ({ ready, onReady }) => {
         sceneRef.current = createFrescoScene(canvasRef.current, images, {
           interactive: !reduced,
           introTime,
-          onTouch: (time) => play("spark", { every: 900, dur: 0.7, flickerAt: time, level: (s) => 1 - s / 0.7 }),
           onBurnAway: () => play("burn", { every: 2000, dur: 1.6 }),
           onFail: fallBack,
           getScroll: () => {

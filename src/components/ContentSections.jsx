@@ -15,12 +15,10 @@ const SectionHead = ({ title, accent }) => (
   <ScrollWords text={title} accent={accent} className="font-display section-title" />
 );
 
-const wrap = { maxWidth: "1200px", margin: "0 auto", padding: "0 32px" };
-
 /* ───────────────── About ───────────────── */
 export const AboutSection = () => (
   <section id="about" className="about">
-    <div style={wrap}>
+    <div className="wrap">
       <SectionHead title="A bit about me" accent="me" />
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "56px" }} className="about-grid">
@@ -76,25 +74,24 @@ export const AboutSection = () => (
 
 /* ───────────────── Skills ───────────────── */
 export const SkillsSection = () => (
-  <section id="skills" style={{ padding: "120px 0", background: "#1f1c19", borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-    <div style={wrap}>
+  <section id="skills" className="skills">
+    <div className="wrap">
       <SectionHead title="Technologies I work with" accent="Technologies" />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
+      <div className="skill-grid">
         {skillsData.categories.map((cat, i) => (
           <motion.div
             key={cat.name}
             {...fadeUp}
             transition={{ ...fadeUp.transition, delay: i * 0.06 }}
-            className="card-lift"
-            style={{ padding: "26px", background: "#211e1b", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "18px" }}
+            className="card-lift skill-card"
           >
-            <div className="font-mono" style={{ fontSize: "12px", letterSpacing: "0.1em", textTransform: "uppercase", color: "#d97757", marginBottom: "18px" }}>
+            <div className="font-mono skill-name">
               {cat.name}
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "9px" }}>
+            <div className="skill-items">
               {cat.items.map((s) => (
-                <span key={s} style={{ fontSize: "14px", color: "#cfc5b2", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px", padding: "6px 12px" }}>
+                <span key={s}>
                   {s}
                 </span>
               ))}
@@ -105,7 +102,7 @@ export const SkillsSection = () => (
     </div>
 
     {/* marquee */}
-    <div style={{ marginTop: "72px", overflow: "hidden", maskImage: "linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent)" }}>
+    <div className="marquee" style={{ overflow: "hidden", maskImage: "linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent)" }}>
       <div className="marquee-track">
         {[...marqueeWords, ...marqueeWords].map((w, i) => (
           <span key={i} className="font-display" style={{ fontSize: "clamp(28px, 4vw, 48px)", fontWeight: 500, color: "#3a2a27", fontStyle: "italic", padding: "0 28px" }}>
@@ -120,7 +117,7 @@ export const SkillsSection = () => (
 /* ───────────────── Projects ───────────────── */
 export const ProjectsSection = () => (
   <section id="projects" className="projects">
-    <div style={wrap}>
+    <div className="wrap">
       <SectionHead title="Things I've built" accent="built" />
       <Gallery />
     </div>

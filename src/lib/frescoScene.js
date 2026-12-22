@@ -47,19 +47,6 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 11.; a *= .5; } return v; }
 
-float capsule(vec2 p, vec2 a, vec2 b, float r) {
-  vec2 pa = p - a, ba = b - a;
-  return 1. - smoothstep(r * .4, r, length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)));
-}
-// Rough depth: the two figures and their arms stand in front of the plaster.
-float depth(vec2 q) {
-  vec2 p = vec2(q.x * ${IMAGE_ASPECT.toFixed(4)}, q.y);
-  float d = capsule(p, vec2(.22, .45), vec2(.30, .85), .42);
-  d = max(d, capsule(p, vec2(.40, .52), vec2(.80, .44), .16));
-  d = max(d, capsule(p, vec2(.88, .45), vec2(1.22, .38), .16));
-  return max(d, capsule(p, vec2(1.35, .35), vec2(1.95, .50), .55));
-}
-
 // Broken filaments, like survey lines around the drawing.
 float filaments(vec2 p) {
   vec2 n = floor(p), f = fract(p), mr = vec2(0.), mg = vec2(0.); float md = 8.;
@@ -87,14 +74,15 @@ void main() {
   float reach = length(vec2(max(uGapScreen.x, 1. - uGapScreen.x) * aspect, max(uGapScreen.y, 1. - uGapScreen.y))) + .35;
 
   vec2 q = uOrigin + vUv * uSpan;
-  q -= uMouse * (depth(q) - .35) * .016 * uSpan.x;
-  // Adam and God are cut out (uLayers: r Adam, g God, b area to clear) and glide,
-  // rigid, over a plate of bare plaster (uPlate).
+  vec2 drift = uMouse * uSpan.x; // the figures stand a little in front of the wall
+  vec2 a = q - uAdam - drift * .010, g = q - uGod - drift * .010;
+  q += drift * .005;
+  // Adam on his hill and God in his cloak are cut out whole (uLayers: r Adam, g God,
+  // b area to clear) and glide, rigid, over a plate of bare plaster (uPlate).
   float cleared = texture(uLayers, q).b;
   vec3 paint = mix(texture(uPaint, q).rgb, texture(uPlate, q).rgb, cleared);
   float line = texture(uLines, q).r * (1. - cleared);
   float glow = (texture(uLines, q, 3.5).r + texture(uLines, q, 5.).r) * (1. - smoothstep(0., .3, texture(uLayers, q, 4.).b));
-  vec2 a = q - uAdam, g = q - uGod;
   float inA = texture(uLayers, a).r, inG = texture(uLayers, g).g;
   paint = mix(paint, texture(uPaint, g).rgb, smoothstep(.3, .7, inG));
   paint = mix(paint, texture(uPaint, a).rgb, smoothstep(.3, .7, inA));
@@ -175,14 +163,17 @@ const loadImage = (src) =>
 export const loadFresco = () =>
   Promise.all(["creation", "creation-lines", "creation-plate", "creation-layers"].map((name) => loadImage(`/art/${name}.webp`)));
 
-// The fingertips' resting distance from the centre, as a fraction of the painting's width.
-const HOLD = 0.021;
+// How far each figure rests from where it is painted, as a fraction of the painting's
+// width, and the most of the visible width that may take up on narrow screens.
+const HOLD = 0.05;
+const HOLD_VISIBLE = 0.17;
+const ARRIVED_AT = 2.8; // they have come in from the sides just before the spark
 
 /**
  * @param getScroll returns 0..1 progress through the hero's scroll distance
  * Throws if WebGL2 is unavailable, so the caller can fall back to a still image.
  */
-export function createFrescoScene(canvas, images, { getScroll, interactive, onFail, introTime, onTouch, onBurnAway }) {
+export function createFrescoScene(canvas, images, { getScroll, interactive, onFail, introTime, onBurnAway }) {
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) throw new Error("WebGL2 unavailable");
 
@@ -296,7 +287,7 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
 
     // Camera: open tight on the fingers, pull back to the resting frame, then dive in on scroll.
     const aspect = canvas.width / canvas.height;
-    const rest = aspect < 1 ? 1.32 : 1.14;
+    const rest = aspect < 1 ? 1.32 : 1.05;
     const settle = inOut(span(clock, 0.4, 6.2));
     const zoom = lerp(rest * 1.42, rest, settle) * Math.exp(0.35 * inOut(span(scroll, 0, 0.5)) + 0.5 * inOut(span(scroll, 0.5, 1)));
     const cover = aspect < IMAGE_ASPECT ? [aspect / IMAGE_ASPECT, 1] : [1, IMAGE_ASPECT / aspect];
@@ -309,16 +300,18 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
     const spark = span(clock, SPARK_AT - 0.6, SPARK_AT) * (1 - span(clock, SPARK_AT + 0.3, SPARK_AT + 1.5));
     const dim = inOut(span(clock, 3.5, 5.0)) * (1 - span(scroll, 0.05, 0.5));
 
-    // The figures rest apart; scrolling simply brings the fingertips together.
-    const followed = follow;
+    // The figures come in from either side while they are drawn, rest well apart, and
+    // scrolling carries both whole bodies in until the fingertips meet.
     follow += (scroll - follow) * Math.min(1, dt * 7);
-    if (followed < TOUCH_AT && follow >= TOUCH_AT && scroll < 0.9) onTouch?.(clock);
     if (scrolled < BURN_AWAY_AT && scroll >= BURN_AWAY_AT) onBurnAway?.();
     scrolled = scroll;
     const touch = inOut(span(follow, 0.02, 0.45));
-    const apart = HOLD * clamp(size[0] / 0.7, 0.45, 1) * (1 - touch);
-    gl.uniform2f(U.uAdam, -apart + 0.002 * touch, 0.006 * (1 - touch) - 0.0033 * touch);
-    gl.uniform2f(U.uGod, apart - 0.002 * touch, -0.006 * (1 - touch) + 0.0033 * touch);
+    const hold = Math.min(HOLD, size[0] * HOLD_VISIBLE);
+    const enter = Math.pow(1 - span(clock, 0, ARRIVED_AT), 3) * size[0] * 0.4;
+    const apart = (hold + enter) * (1 - touch);
+    const rise = apart * 0.14; // God descends a little, Adam lifts to him
+    gl.uniform2f(U.uAdam, -apart + 0.002 * touch, rise - 0.0033 * touch);
+    gl.uniform2f(U.uGod, apart - 0.002 * touch, -rise + 0.0033 * touch);
 
     gl.uniform2f(U.uRes, canvas.width, canvas.height);
     gl.uniform2f(U.uOrigin, ...origin);

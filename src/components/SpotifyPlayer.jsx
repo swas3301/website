@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue } from "framer-motion";
 import { duck } from "@/lib/sound";
-import { Music, X, Minus, Maximize2, GripVertical } from "lucide-react";
+import { Music, X, Minus, Maximize2, GripVertical, Play, Pause } from "lucide-react";
 
 // Played in this order; add or swap entries here. `full` is the expanded height
 // that suits each embed type.
 const SOURCES = [
-  { label: "My pick", uri: "spotify:track:3BaKLTlA5X7ApOxDMSZtoY", full: 152 },
-  { label: "Top hits", uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", full: 380 },
+  { label: "My pick", title: "Circe", uri: "spotify:track:3BaKLTlA5X7ApOxDMSZtoY", full: 152 },
+  { label: "Top hits", title: "Top hits", uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", full: 380 },
 ];
 const EDGE = 12;
+const PHONE = "(max-width: 699px), (max-height: 499px)";
 
 // Spotify's embed controller: the only way to press play from our own button.
 let api;
@@ -28,6 +29,8 @@ const loadApi = () => {
 const SpotifyPlayer = () => {
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState(false);
+  const [paused, setPaused] = useState(true);
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
   const [source, setSource] = useState(SOURCES[0]);
   const [dragging, setDragging] = useState(false);
   const [blocked, setBlocked] = useState(false); // API script refused, e.g. by an ad blocker
@@ -37,7 +40,7 @@ const SpotifyPlayer = () => {
   const moved = useRef(false);
   const controller = useRef(null);
   const ready = useRef(false);
-  const wanted = useRef(true); // music starts by itself until the visitor closes the player
+  const wanted = useRef(false); // the visitor pressed Music; if the embed isn't ready yet, it plays once it is
   const playing = useRef(false);
   const current = useRef(SOURCES[0]);
   const x = useMotionValue(0);
@@ -78,7 +81,7 @@ const SpotifyPlayer = () => {
             // Never play sound without visible controls.
             setOpen((isOpen) => { if (!isOpen) setMini(true); return true; });
           }
-          if (started !== playing.current) duck(started);
+          if (started !== playing.current) { duck(started); setPaused(!started); }
           playing.current = started;
           // Spotify leaves isPaused false at the end; the position just stops at the duration.
           const ended = data.duration > 0 && data.position >= data.duration - 100;
@@ -97,19 +100,12 @@ const SpotifyPlayer = () => {
     };
   }, [choose]);
 
-  // Browsers may refuse music until the visitor has interacted with the page. If so,
-  // it starts at their first click, tap or key press anywhere.
   useEffect(() => {
-    const events = ["pointerup", "keydown"];
-    const stop = () => events.forEach((e) => window.removeEventListener(e, start));
-    const start = (e) => {
-      if (e.key === "Escape") return; // browsers don't count it as interaction
-      stop();
-      if (wanted.current && !playing.current && !box.current.contains(e.target)) play();
-    };
-    events.forEach((e) => window.addEventListener(e, start));
-    return stop;
-  }, [play]);
+    const query = window.matchMedia(PHONE);
+    const update = () => setPhone(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   // Opening, expanding or resizing the window must never leave the player off-screen.
   useEffect(() => {
@@ -133,6 +129,10 @@ const SpotifyPlayer = () => {
     setMini(false);
   };
 
+  // On phones the small size is a pill with our own controls; the embed keeps playing
+  // out of sight. Without the controller there is nothing to control, so show the embed.
+  const pill = open && mini && phone && !blocked;
+
   return (
     <div ref={bounds} className="player-bounds">
       <motion.div
@@ -152,8 +152,17 @@ const SpotifyPlayer = () => {
             <Music size={17} /> Music
           </button>
         )}
+        {pill && (
+          <div className="player-pill">
+            <button onClick={() => controller.current?.togglePlay()} aria-label={paused ? "Play music" : "Pause music"}>
+              {paused ? <Play size={18} /> : <Pause size={18} />}
+            </button>
+            <button className="player-title" onClick={() => { if (!moved.current) setMini(false); }} aria-label={`${source.title}, open player`}>{source.title}</button>
+            <button onClick={close} aria-label="Close player"><X size={17} /></button>
+          </div>
+        )}
         {/* Stays mounted while closed, so the embed is loaded before the first click. */}
-        <div className={`player-panel${mini ? " is-mini" : ""}${open ? "" : " is-closed"}`}>
+        <div className={`player-panel${mini ? " is-mini" : ""}${open && !pill ? "" : " is-closed"}`}>
           <div className="player-bar">
             <GripVertical size={16} />
             <div className="player-tabs">

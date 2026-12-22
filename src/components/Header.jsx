@@ -22,6 +22,23 @@ const Header = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // The phone menu covers the page, so hold it still; Escape or a wider window closes it.
+  useEffect(() => {
+    if (!open) return undefined;
+    const root = document.documentElement;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const close = () => setOpen(false);
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    root.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    wide.addEventListener("change", close);
+    return () => {
+      root.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      wide.removeEventListener("change", close);
+    };
+  }, [open]);
+
   const go = (href) => {
     setOpen(false);
     document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
@@ -38,21 +55,14 @@ const Header = () => {
         left: 0,
         right: 0,
         zIndex: 50,
-        background: scrolled ? "rgba(26,25,23,0.82)" : "transparent",
+        background: open ? "#1a1917" : scrolled ? "rgba(26,25,23,0.82)" : "transparent",
         backdropFilter: scrolled ? "blur(14px)" : "none",
         borderBottom: scrolled ? "1px solid rgba(255,255,255,0.06)" : "1px solid transparent",
         transition: "all 0.4s ease",
       }}
     >
       <div
-        style={{
-          maxWidth: "1200px",
-          margin: "0 auto",
-          padding: "18px 32px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
+        className="wrap header-bar"
       >
         <button
           onClick={() => go("#top")}
@@ -114,36 +124,17 @@ const Header = () => {
           </button>
         </nav>
 
-        {/* Mobile toggle */}
-        <button
-          onClick={() => setOpen(!open)}
-          className="flex flex-col md:hidden"
-          aria-label="Menu"
-          aria-expanded={open}
-          style={{ background: "none", border: "none", cursor: "pointer", padding: "10px 0", gap: "5px" }}
-        >
-          <span style={{ width: "24px", height: "2px", background: "#f1e7d3", display: "block" }} />
-          <span style={{ width: "24px", height: "2px", background: "#f1e7d3", display: "block" }} />
+        <button onClick={() => setOpen(!open)} className={`menu-toggle${open ? " is-open" : ""}`} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
+          <span /><span />
         </button>
       </div>
 
       {open && (
-        <motion.nav
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          className="flex flex-col md:hidden"
-          style={{ background: "rgba(26,25,23,0.97)", padding: "12px 32px 24px", gap: "4px" }}
-        >
+        <nav className="menu wrap">
           {navItems.map((item) => (
-            <button
-              key={item.label}
-              onClick={() => go(item.href)}
-              style={{ background: "none", border: "none", textAlign: "left", cursor: "pointer", color: "#d8cfbd", fontSize: "17px", fontWeight: 500, padding: "12px 0" }}
-            >
-              {item.label}
-            </button>
+            <button key={item.label} className="font-display" onClick={() => go(item.href)}>{item.label}</button>
           ))}
-        </motion.nav>
+        </nav>
       )}
     </motion.header>
   );
