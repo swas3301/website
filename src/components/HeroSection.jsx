@@ -53,6 +53,12 @@ const HeroSection = ({ ready, onReady }) => {
     // Returning mid-page or preferring less motion: go straight to the site.
     if (reduced || window.scrollY > 80) skipRef.current = true;
 
+    // Scroll length of the hero, measured only when it can change.
+    let distance = 1;
+    const measure = () => { distance = Math.max(1, sectionRef.current.offsetHeight - window.innerHeight); };
+    measure();
+    window.addEventListener("resize", measure);
+
     const fallBack = () => {
       if (cancelled) return;
       setStill(true);
@@ -72,10 +78,7 @@ const HeroSection = ({ ready, onReady }) => {
           introTime,
           onBurnAway: () => play("burn", { every: 2000, dur: 1.6 }),
           onFail: fallBack,
-          getScroll: () => {
-            const el = sectionRef.current;
-            return el ? window.scrollY / Math.max(1, el.offsetHeight - window.innerHeight) : 0;
-          },
+          getScroll: () => window.scrollY / distance,
         });
         if (skipRef.current) sceneRef.current.skip();
         else startIntro(sceneRef.current.time);
@@ -94,6 +97,7 @@ const HeroSection = ({ ready, onReady }) => {
 
     return () => {
       cancelled = true;
+      window.removeEventListener("resize", measure);
       clearInterval(poll);
       clearTimeout(timeout);
       stopIntro();

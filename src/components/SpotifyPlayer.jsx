@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue } from "framer-motion";
 import { duck } from "@/lib/sound";
-import { Music, X, Minus, Maximize2, GripVertical, Play, Pause } from "lucide-react";
+import { Music, X, Minus, Maximize2, GripVertical, Play, Pause, LoaderCircle } from "lucide-react";
 
 // Played in this order; add or swap entries here. `full` is the expanded height
 // that suits each embed type.
@@ -30,6 +30,8 @@ const SpotifyPlayer = () => {
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState(false);
   const [paused, setPaused] = useState(true);
+  const [needed, setNeeded] = useState(false); // Spotify is heavy, so it loads in a quiet moment after the intro
+  const [loading, setLoading] = useState(false);
   const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
   const [source, setSource] = useState(SOURCES[0]);
   const [dragging, setDragging] = useState(false);
@@ -48,7 +50,9 @@ const SpotifyPlayer = () => {
 
   const play = useCallback(() => {
     wanted.current = true;
+    setNeeded(true);
     if (ready.current) controller.current.play();
+    else setLoading(true);
   }, []);
 
   const choose = useCallback((item) => {
@@ -60,7 +64,19 @@ const SpotifyPlayer = () => {
     controller.current.loadUri(item.uri);
   }, []);
 
+  // It has to be loaded before the first press: phones refuse to start a song that
+  // becomes ready only some time after the tap.
   useEffect(() => {
+    if (!window.requestIdleCallback) {
+      const timer = setTimeout(() => setNeeded(true), 600);
+      return () => clearTimeout(timer);
+    }
+    const idle = window.requestIdleCallback(() => setNeeded(true), { timeout: 1500 });
+    return () => window.cancelIdleCallback(idle);
+  }, []);
+
+  useEffect(() => {
+    if (!needed) return undefined;
     let cancelled = false;
     const mount = document.createElement("div");
     host.current.appendChild(mount);
@@ -68,11 +84,12 @@ const SpotifyPlayer = () => {
 
     loadApi().then((IFrameAPI) => {
       if (cancelled) return;
-      IFrameAPI.createController(mount, { uri: SOURCES[0].uri, width: "100%", height: "100%", theme: "dark" }, (c) => {
+      IFrameAPI.createController(mount, { uri: current.current.uri, width: "100%", height: "100%", theme: "dark" }, (c) => {
         if (cancelled) { c.destroy(); return; }
         controller.current = c;
         c.addListener("ready", () => {
           ready.current = true;
+          setLoading(false);
           if (wanted.current) c.play();
         });
         c.addListener("playback_update", ({ data }) => {
@@ -89,7 +106,7 @@ const SpotifyPlayer = () => {
           if (ended && next && ready.current) choose(next);
         });
       });
-    }).catch(() => { if (!cancelled) setBlocked(true); });
+    }).catch(() => { if (!cancelled) { setBlocked(true); setLoading(false); } });
 
     return () => {
       cancelled = true;
@@ -98,7 +115,7 @@ const SpotifyPlayer = () => {
       controller.current = null;
       wrapper.replaceChildren();
     };
-  }, [choose]);
+  }, [choose, needed]);
 
   useEffect(() => {
     const query = window.matchMedia(PHONE);
@@ -148,14 +165,14 @@ const SpotifyPlayer = () => {
         onDragEnd={() => setDragging(false)}
       >
         {!open && (
-          <button className="player-fab" onClick={() => { if (!moved.current) { setOpen(true); setMini(true); play(); } }} aria-label="Play music">
+          <button className="player-fab" onPointerEnter={() => setNeeded(true)} onFocus={() => setNeeded(true)} onClick={() => { if (!moved.current) { setOpen(true); setMini(true); play(); } }} aria-label="Play music">
             <Music size={17} /> Music
           </button>
         )}
         {pill && (
           <div className="player-pill">
-            <button onClick={() => controller.current?.togglePlay()} aria-label={paused ? "Play music" : "Pause music"}>
-              {paused ? <Play size={18} /> : <Pause size={18} />}
+            <button onClick={() => controller.current?.togglePlay()} aria-label={loading ? "Loading music" : paused ? "Play music" : "Pause music"}>
+              {loading ? <LoaderCircle size={18} className="player-loading" /> : paused ? <Play size={18} /> : <Pause size={18} />}
             </button>
             <button className="player-title" onClick={() => { if (!moved.current) setMini(false); }} aria-label={`${source.title}, open player`}>{source.title}</button>
             <button onClick={close} aria-label="Close player"><X size={17} /></button>

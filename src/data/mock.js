@@ -8,7 +8,7 @@ export const profileData = {
   ],
   topics: ["DSA", "Smart Contracts", "System Design"],
   funFact: "Enjoys optimizing algorithms & ethically breaking blockchains",
-  image: "/pfp.jpeg",
+  image: "/pfp-small.webp",
   github: "https://github.com/swas3301",
   roles: [
     "Web3 Developer",

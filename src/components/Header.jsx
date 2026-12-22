@@ -55,10 +55,9 @@ const Header = () => {
         left: 0,
         right: 0,
         zIndex: 50,
-        background: open ? "#1a1917" : scrolled ? "rgba(26,25,23,0.82)" : "transparent",
-        backdropFilter: scrolled ? "blur(14px)" : "none",
+        background: open ? "#1a1917" : scrolled ? "rgba(26,25,23,0.94)" : "transparent",
         borderBottom: scrolled ? "1px solid rgba(255,255,255,0.06)" : "1px solid transparent",
-        transition: "all 0.4s ease",
+        transition: "background 0.4s ease, border-color 0.4s ease",
       }}
     >
       <div

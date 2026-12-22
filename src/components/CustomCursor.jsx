@@ -17,7 +17,7 @@ const CustomCursor = () => {
     const pos = { x: 0, y: 0 };
     const lag = { x: 0, y: 0 };
     let seen = false;
-    let raf;
+    let raf = 0;
     const show = (on) => {
       root.classList.toggle("has-cursor", on);
       dot.current.style.opacity = ring.current.style.opacity = on ? 1 : 0;
@@ -27,6 +27,7 @@ const CustomCursor = () => {
       pos.x = e.clientX;
       pos.y = e.clientY;
       if (!seen) { lag.x = pos.x; lag.y = pos.y; seen = true; }
+      if (!raf) raf = requestAnimationFrame(tick);
       // Text fields keep their native caret; iframes never report movement.
       show(!e.target.closest?.("input, textarea, iframe"));
       ring.current.classList.toggle("is-over", Boolean(e.target.closest?.(TARGETS)));
@@ -38,9 +39,9 @@ const CustomCursor = () => {
       lag.y += (pos.y - lag.y) * 0.17;
       dot.current.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
       ring.current.style.transform = `translate(${lag.x}px, ${lag.y}px)`;
-      raf = requestAnimationFrame(tick);
+      // Sleep once the ring has caught up; the next movement wakes it.
+      raf = Math.hypot(pos.x - lag.x, pos.y - lag.y) > 0.1 ? requestAnimationFrame(tick) : 0;
     };
-    raf = requestAnimationFrame(tick);
     window.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("mouseover", over);
     root.addEventListener("mouseleave", leave);

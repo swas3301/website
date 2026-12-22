@@ -142,7 +142,7 @@ body {
 .btn-line { color: #f1e7d3; border: 1px solid rgba(241,231,211,.28); background: rgba(26,25,23,.35); }
 .btn-line:hover { border-color: #d97757; }
 
-.gh-card { flex: 0 0 312px; padding: 20px; border-radius: 20px; text-decoration: none; background: rgba(32,29,26,.78); backdrop-filter: blur(14px); border: 1px solid rgba(241,231,211,.13); transition: border-color .3s; }
+.gh-card { flex: 0 0 312px; padding: 20px; border-radius: 20px; text-decoration: none; background: rgba(44,39,33,.93); border: 1px solid rgba(241,231,211,.13); transition: border-color .3s; }
 .gh-card:hover { border-color: rgba(217,119,87,.6); }
 .gh-top { display: flex; align-items: center; gap: 14px; }
 .gh-top img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
@@ -174,7 +174,9 @@ body {
 .wall { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 74px 38px; padding-top: 28px; }
 .work { container-type: inline-size; }
 .work-heading { margin: 0; font-size: inherit; font-weight: inherit; }
-.work-frame { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; text-align: left; color: #fff6e4; background: none; border: 0; filter: drop-shadow(0 22px 20px rgba(0,0,0,.6)); transition: transform .55s cubic-bezier(.16,1,.3,1), filter .55s ease; }
+.work-frame { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; text-align: left; color: #fff6e4; background: none; border: 0; transition: transform .55s cubic-bezier(.16,1,.3,1); }
+/* Cast shadow. A drop-shadow filter would be redrawn on every scrolled frame. */
+.work-frame::before { content: ""; position: absolute; inset: 7% 5% 3%; box-shadow: 0 16px 30px 14px rgba(0,0,0,.6); }
 .work-frame::after { content: ""; position: absolute; inset: var(--rise) 0 0; pointer-events: none; border: 0 solid transparent; border-image: var(--frame) var(--slice) / var(--sides) stretch; }
 .work-art { position: absolute; inset: var(--opening); overflow: hidden; background: #14100c; }
 .work-art img { width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 30%; transition: transform 1.2s cubic-bezier(.16,1,.3,1); }
@@ -190,7 +192,7 @@ body {
 .plate { width: fit-content; max-width: 92%; margin: 20px auto 0; padding: 6px 16px; font-size: 13px; font-weight: 600; text-align: center; color: #3a2508; background: linear-gradient(170deg, #dcbf80, #b18a45 60%, #cda961); border-radius: 2px; box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,244,214,.6); }
 .plate b { font-weight: 800; color: #fff7dc; text-shadow: 0 0 6px #fff3c0, 0 1px 1px rgba(80,48,6,.8); }
 @media (hover: hover) {
-  .work-frame:hover { transform: translateY(-6px) rotate(-.4deg); filter: drop-shadow(0 32px 28px rgba(0,0,0,.7)) brightness(1.08); }
+  .work-frame:hover { transform: translateY(-6px) rotate(-.4deg); }
   .work-frame:hover img { transform: scale(1.07); }
   .work-frame:hover .work-cue svg { transform: translateX(5px); }
 }
@@ -273,6 +275,9 @@ body {
 .player-pill button { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0; color: inherit; background: none; border: 0; }
 .player-pill button:first-child { color: #1a1917; background: #d97757; border-radius: 50%; }
 .player-pill .player-title { padding: 0 4px 0 12px; font-size: 14px; font-weight: 600; }
+
+.player-loading { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* Cursor */
 .has-cursor, .has-cursor * { cursor: none !important; }

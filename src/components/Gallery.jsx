@@ -14,12 +14,12 @@ const artFor = (i) => gallery[i % gallery.length];
 const statusColor = (s) => (s === "Active" ? "#a6cf8b" : s === "In Development" ? "#ffc067" : "#b5cbe0");
 
 /** Frame geometry in cqw: hundredths of the card's own width. */
-const frameStyle = ({ file, slice, scale, crest = 0 }) => {
+const frameStyle = ({ file, slice, scale, crest = 0 }, loaded) => {
   const [top, right, bottom, left] = slice.map((v) => (v / 7) * scale);
   const rise = (crest / 7) * scale;
   const unit = (v) => `${v.toFixed(2)}cqw`;
   return {
-    "--frame": `url(${ART}/frames/${file}.webp)`,
+    "--frame": loaded ? `url(${ART}/frames/${file}.webp)` : "none",
     "--slice": slice.join(" "),
     "--sides": [top, right, bottom, left].map(unit).join(" "),
     "--rise": unit(-rise),
@@ -38,14 +38,14 @@ const Status = ({ project }) => (
   <span className="work-status"><i style={{ background: statusColor(project.status) }} />{project.category}, {project.status.toLowerCase()}</span>
 );
 
-const Work = ({ project, index, onOpen, hidden }) => {
+const Work = ({ project, index, onOpen, hidden, near }) => {
   const art = artFor(index);
   return (
-    <div className="work" style={frameStyle(art.frame)}>
+    <div className="work" style={frameStyle(art.frame, near)}>
       <h3 className="work-heading">
         <button className="work-frame" onClick={(e) => onOpen(index, e.currentTarget)} aria-haspopup="dialog">
           <span className="work-art">
-            <img src={`${ART}/portraits/${art.file}.webp`} alt="" width="680" height="850" loading="lazy" style={{ objectPosition: art.focus, visibility: hidden ? "hidden" : undefined }} />
+            <img src={`${ART}/portraits/${art.file}.webp`} alt="" width="560" height="700" loading="lazy" style={{ objectPosition: art.focus, visibility: hidden ? "hidden" : undefined }} />
           </span>
           <span className="work-text">
             <Status project={project} />
@@ -146,8 +146,19 @@ const Inside = ({ index, from, onMove, onClosed }) => {
 const Gallery = () => {
   const [open, setOpen] = useState(null); // index of the project being visited
   const [nearest, setNearest] = useState(0); // painting in the middle of the phone strip
+  const [near, setNear] = useState(false); // the frames load as the visitor approaches
   const wall = useRef(null);
   const visited = useRef(0);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setNear(true);
+      observer.disconnect();
+    }, { rootMargin: "1600px 0px" });
+    observer.observe(wall.current);
+    return () => observer.disconnect();
+  }, []);
 
   const enter = useCallback((i) => { visited.current = i; setOpen(i); }, []);
   // On phones the wall is a strip that scrolls sideways; this centres one painting in it.
@@ -186,7 +197,7 @@ const Gallery = () => {
       <div ref={wall} className="wall" onScroll={onScroll}>
         {projectsData.map((p, i) => (
           <TiltIn key={p.id} offset={(i % 3) * 0.12}>
-            <Work project={p} index={i} onOpen={enter} hidden={open === i} />
+            <Work project={p} index={i} onOpen={enter} hidden={open === i} near={near} />
           </TiltIn>
         ))}
       </div>

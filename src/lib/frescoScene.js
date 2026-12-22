@@ -34,6 +34,7 @@ uniform vec2 uAdam, uGod; // how far each figure is moved from its painted place
 uniform vec2 uRes, uOrigin, uSpan, uGapScreen, uMouse;
 uniform float uTime, uSketch, uSpark, uBurn, uExit, uDim, uZoomed;
 uniform vec3 uTrail[${TRAIL}];
+uniform bool uWiping;
 
 const vec3 BG = vec3(.102, .098, .090);
 const vec3 CREAM = vec3(1., .93, .80);
@@ -69,8 +70,13 @@ void main() {
   float aspect = uRes.x / uRes.y;
   vec2 sp = vec2((vUv.x - uGapScreen.x) * aspect, vUv.y - uGapScreen.y);
   float dist = length(sp);
-  float grain = fbm(sp * 5. + 3.);
-  float ragged = dist + (grain - .5) * .42 + (fbm(sp * 26.) - .5) * .07;
+  // Each part is worked out only while it shows: at rest just the painting is left.
+  bool drawing = uBurn < 1., painted = uBurn > 0., inked = drawing || uWiping;
+  float grain = .5, ragged = dist;
+  if (drawing || uExit > 0.) {
+    grain = fbm(sp * 5. + 3.);
+    ragged = dist + (grain - .5) * .42 + (fbm(sp * 26.) - .5) * .07;
+  }
   float reach = length(vec2(max(uGapScreen.x, 1. - uGapScreen.x) * aspect, max(uGapScreen.y, 1. - uGapScreen.y))) + .35;
 
   vec2 q = uOrigin + vUv * uSpan;
@@ -80,15 +86,21 @@ void main() {
   // Adam on his hill and God in his cloak are cut out whole (uLayers: r Adam, g God,
   // b area to clear) and glide, rigid, over a plate of bare plaster (uPlate).
   float cleared = texture(uLayers, q).b;
-  vec3 paint = mix(texture(uPaint, q).rgb, texture(uPlate, q).rgb, cleared);
-  float line = texture(uLines, q).r * (1. - cleared);
-  float glow = (texture(uLines, q, 3.5).r + texture(uLines, q, 5.).r) * (1. - smoothstep(0., .3, texture(uLayers, q, 4.).b));
   float inA = texture(uLayers, a).r, inG = texture(uLayers, g).g;
-  paint = mix(paint, texture(uPaint, g).rgb, smoothstep(.3, .7, inG));
-  paint = mix(paint, texture(uPaint, a).rgb, smoothstep(.3, .7, inA));
-  float onA = smoothstep(.02, .3, inA), onG = smoothstep(.02, .3, inG);
-  line = max(line, max(texture(uLines, a).r * onA, texture(uLines, g).r * onG));
-  glow = max(glow, max((texture(uLines, a, 3.5).r + texture(uLines, a, 5.).r) * onA, (texture(uLines, g, 3.5).r + texture(uLines, g, 5.).r) * onG));
+  vec3 paint = vec3(0.);
+  if (painted) {
+    paint = mix(texture(uPaint, q).rgb, texture(uPlate, q).rgb, cleared);
+    paint = mix(paint, texture(uPaint, g).rgb, smoothstep(.3, .7, inG));
+    paint = mix(paint, texture(uPaint, a).rgb, smoothstep(.3, .7, inA));
+  }
+  float line = 0., glow = 0.;
+  if (inked) {
+    line = texture(uLines, q).r * (1. - cleared);
+    glow = (texture(uLines, q, 3.5).r + texture(uLines, q, 5.).r) * (1. - smoothstep(0., .3, texture(uLayers, q, 4.).b));
+    float onA = smoothstep(.02, .3, inA), onG = smoothstep(.02, .3, inG);
+    line = max(line, max(texture(uLines, a).r * onA, texture(uLines, g).r * onG));
+    glow = max(glow, max((texture(uLines, a, 3.5).r + texture(uLines, a, 5.).r) * onA, (texture(uLines, g, 3.5).r + texture(uLines, g, 5.).r) * onG));
+  }
 
   // Line drawing: arrives from the edges and converges on the fingers.
   float order = clamp(1. - dist / (reach - .35) + (grain - .5) * .3, 0., 1.);
@@ -97,7 +109,7 @@ void main() {
   vec3 ink = mix(EMBER, CREAM, .55) * line * (.75 + tip * 2.) + EMBER * glow * (.35 + tip);
   vec3 col = BG + ink * drawn;
 
-  if (uBurn < 1.) {
+  if (drawing) {
     float web = filaments(sp * 5. + vec2(uTime * .02, 0.));
     col += mix(EMBER, CREAM, .5) * web * .3 * drawn * smoothstep(.1, .5, dist);
   }
@@ -111,16 +123,18 @@ void main() {
   vec3 lit = mix(paint * mix(1., .93, uDim), BG, shade * uDim);
 
   // Cursor wipes the pigment away and exposes the drawing.
-  float wipe = 0.;
-  vec2 mp = vec2(vUv.x * aspect, vUv.y);
-  float wob = (fbm(mp * 9. + uTime * .15) - .5) * .09;
-  for (int i = 0; i < ${TRAIL}; i++) {
-    vec3 t = uTrail[i];
-    if (t.z > .01) wipe = max(wipe, 1. - smoothstep(.55, 1., (distance(mp, t.xy) + wob) / (.2 * t.z)));
+  if (uWiping) {
+    float wipe = 0.;
+    vec2 mp = vec2(vUv.x * aspect, vUv.y);
+    float wob = (fbm(mp * 9. + uTime * .15) - .5) * .09;
+    for (int i = 0; i < ${TRAIL}; i++) {
+      vec3 t = uTrail[i];
+      if (t.z > .01) wipe = max(wipe, 1. - smoothstep(.55, 1., (distance(mp, t.xy) + wob) / (.2 * t.z)));
+    }
+    float rim = wipe * (1. - wipe) * 4.;
+    vec3 under = BG * .8 + mix(EMBER, CREAM, .6) * line * 1.5 + EMBER * glow * .8;
+    lit = mix(lit, under, wipe) + EMBER * rim * .22;
   }
-  float rim = wipe * (1. - wipe) * 4.;
-  vec3 under = BG * .8 + mix(EMBER, CREAM, .6) * line * 1.5 + EMBER * glow * .8;
-  lit = mix(lit, under, wipe) + EMBER * rim * .22;
 
   // Burn in: white-hot rim, ember halo.
   float front = uBurn * (reach + .3) - .12;
@@ -155,7 +169,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const loadImage = (src) =>
   new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
+    // Decode off the main thread, so handing it to the GPU doesn't stall the page.
+    img.onload = () => img.decode().catch(() => {}).then(() => resolve(img));
     img.onerror = () => reject(new Error(`Could not load ${src}`));
     img.src = src;
   });
@@ -174,7 +189,7 @@ const ARRIVED_AT = 2.8; // they have come in from the sides just before the spar
  * Throws if WebGL2 is unavailable, so the caller can fall back to a still image.
  */
 export function createFrescoScene(canvas, images, { getScroll, interactive, onFail, introTime, onBurnAway }) {
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance" });
   if (!gl) throw new Error("WebGL2 unavailable");
 
   const compile = (type, src) => {
@@ -212,21 +227,23 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
 
   const u = (n) => gl.getUniformLocation(program, n);
   const U = Object.fromEntries(
-    ["uPaint", "uLines", "uPlate", "uLayers", "uAdam", "uGod", "uRes", "uOrigin", "uSpan", "uGapScreen", "uMouse", "uTime", "uSketch", "uSpark", "uBurn", "uExit", "uDim", "uZoomed", "uTrail"].map((n) => [n, u(n)])
+    ["uPaint", "uLines", "uPlate", "uLayers", "uAdam", "uGod", "uRes", "uOrigin", "uSpan", "uGapScreen", "uMouse", "uTime", "uSketch", "uSpark", "uBurn", "uExit", "uDim", "uZoomed", "uTrail", "uWiping"].map((n) => [n, u(n)])
   );
   gl.uniform1i(U.uPaint, 0);
   gl.uniform1i(U.uLines, 1);
   gl.uniform1i(U.uPlate, 2);
   gl.uniform1i(U.uLayers, 3);
 
-  const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  // Resizing clears the canvas, so it waits for the next draw instead of flashing.
+  let stale = true;
+  let quality = 1; // share of full resolution, lowered on devices that can't keep up
+  const resize = (share) => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * share;
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
-  resize();
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => { stale = true; });
   observer.observe(canvas);
 
   const target = [0, 0];
@@ -250,8 +267,39 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
   let scrolled = 1; // last frame's scroll; starts high so loading mid-page is silent
   let follow = 0; // scroll, smoothed so the figures glide between wheel ticks
 
+  let still = false; // the last frame drawn is still right, so nothing is drawn
+  let resting = "";
+  let crisp = false; // resting on a full-sharpness frame despite reduced quality
+
+  // Watch how long drawn frames take and trade sharpness for smoothness when they lag.
+  // If a step down doesn't help, the pixels weren't the problem, so it is undone.
+  let frames = 0;
+  let spent = 0;
+  let before = 0;
+  let settled = false;
+  const adapt = (ms) => {
+    if (settled || still || !previous || ms > 1000) return;
+    spent += ms;
+    frames += 1;
+    if (frames < 12 && spent < 700) return;
+    const average = spent / frames;
+    frames = spent = 0;
+    if (before && average > before * 0.9) {
+      quality = Math.min(1, quality / 0.7);
+      settled = true;
+    } else if (average > 22 && quality > 0.5) {
+      before = average;
+      quality *= 0.7;
+    } else {
+      before = 0;
+      return;
+    }
+    stale = true;
+  };
+
   const draw = (now) => {
     raf = requestAnimationFrame(draw);
+    adapt(now - previous);
     const dt = previous ? Math.min((now - previous) / 1000, 0.1) : 0;
     previous = now;
     clock += dt;
@@ -262,8 +310,9 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
     time += dt;
 
     const scroll = clamp(getScroll());
-    canvas.style.visibility = scroll >= 1 ? "hidden" : "visible";
-    if (scroll >= 1) return;
+    const visibility = scroll >= 1 ? "hidden" : "visible";
+    if (canvas.style.visibility !== visibility) canvas.style.visibility = visibility;
+    if (scroll >= 1) { still = true; resting = ""; return; }
 
     mouse[0] += (target[0] - mouse[0]) * Math.min(1, dt * 4);
     mouse[1] += (target[1] - mouse[1]) * Math.min(1, dt * 4);
@@ -283,6 +332,21 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
         trail.set([last[0], last[1], 1], slot * 3);
         slot = slot === TRAIL - 1 ? 1 : slot + 1;
       }
+    }
+
+    const wet = trail.some((v, i) => i % 3 === 2 && v > 0.01);
+    // Nothing moving: keep the frame on screen and let the device rest.
+    const pose = [scroll, follow, mouse[0], mouse[1]].map((v) => v.toFixed(4)).join();
+    const sparking = follow > TOUCH_AT && scroll < BURN_AWAY_AT;
+    still = !stale && !wet && !sparking && clock > INTRO_LENGTH && pose === resting && Math.abs(scroll - follow) < 1e-3;
+    resting = pose;
+    if (still) {
+      if (crisp || quality === 1) return;
+      resize(1); // one last frame at full sharpness to rest on
+      crisp = true;
+    } else if (stale || crisp) {
+      stale = crisp = false;
+      resize(quality);
     }
 
     // Camera: open tight on the fingers, pull back to the resting frame, then dive in on scroll.
@@ -326,6 +390,7 @@ export function createFrescoScene(canvas, images, { getScroll, interactive, onFa
     gl.uniform1f(U.uZoomed, inOut(span(follow, 0.47, 0.68)));
     gl.uniform1f(U.uExit, Math.pow(span(scroll, BURN_AWAY_AT, 0.98), 1.2));
     gl.uniform3fv(U.uTrail, trail);
+    gl.uniform1i(U.uWiping, wet ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   raf = requestAnimationFrame(draw);
