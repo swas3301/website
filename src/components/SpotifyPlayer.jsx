@@ -1,141 +1,170 @@
-import React, { useState, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue } from "framer-motion";
+import { duck } from "@/lib/sound";
 import { Music, X, Minus, Maximize2, GripVertical } from "lucide-react";
 
-// Today's Top Hits (trending: The Weeknd, etc.). Swap for your own playlist/track.
-const PLAYLIST_SRC =
-  "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0";
+// Played in this order; add or swap entries here. `full` is the expanded height
+// that suits each embed type.
+const SOURCES = [
+  { label: "My pick", uri: "spotify:track:3BaKLTlA5X7ApOxDMSZtoY", full: 152 },
+  { label: "Top hits", uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", full: 380 },
+];
+const EDGE = 12;
+
+// Spotify's embed controller: the only way to press play from our own button.
+let api;
+const loadApi = () => {
+  api = api || new Promise((resolve, reject) => {
+    window.onSpotifyIframeApiReady = resolve;
+    const script = document.createElement("script");
+    script.src = "https://open.spotify.com/embed/iframe-api/v1";
+    script.async = true;
+    script.onerror = reject;
+    document.body.appendChild(script);
+  });
+  return api;
+};
 
 const SpotifyPlayer = () => {
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState(false);
-  const constraintsRef = useRef(null);
+  const [source, setSource] = useState(SOURCES[0]);
+  const [dragging, setDragging] = useState(false);
+  const [blocked, setBlocked] = useState(false); // API script refused, e.g. by an ad blocker
+  const bounds = useRef(null);
+  const box = useRef(null);
+  const host = useRef(null);
+  const moved = useRef(false);
+  const controller = useRef(null);
+  const ready = useRef(false);
+  const wanted = useRef(false); // only true once the visitor asks for music
+  const playing = useRef(false);
+  const current = useRef(SOURCES[0]);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+
+  const play = useCallback(() => {
+    wanted.current = true;
+    if (ready.current) controller.current.play();
+  }, []);
+
+  const choose = useCallback((item) => {
+    current.current = item;
+    setSource(item);
+    wanted.current = true;
+    if (!controller.current) return;
+    ready.current = false; // "ready" fires again for the new item and starts it
+    controller.current.loadUri(item.uri);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const mount = document.createElement("div");
+    host.current.appendChild(mount);
+    const wrapper = host.current;
+
+    loadApi().then((IFrameAPI) => {
+      if (cancelled) return;
+      IFrameAPI.createController(mount, { uri: SOURCES[0].uri, width: "100%", height: "100%", theme: "dark" }, (c) => {
+        if (cancelled) { c.destroy(); return; }
+        controller.current = c;
+        c.addListener("ready", () => {
+          ready.current = true;
+          if (wanted.current) c.play();
+        });
+        c.addListener("playback_update", ({ data }) => {
+          const started = !data.isPaused && data.position > 0;
+          if (started && !playing.current) {
+            // Never play sound without visible controls.
+            setOpen((isOpen) => { if (!isOpen) setMini(true); return true; });
+          }
+          if (started !== playing.current) duck(started);
+          playing.current = started;
+          // Spotify leaves isPaused false at the end; the position just stops at the duration.
+          const ended = data.duration > 0 && data.position >= data.duration - 100;
+          const next = SOURCES[SOURCES.indexOf(current.current) + 1];
+          if (ended && next && ready.current) choose(next);
+        });
+      });
+    }).catch(() => { if (!cancelled) setBlocked(true); });
+
+    return () => {
+      cancelled = true;
+      ready.current = false;
+      if (controller.current) controller.current.destroy();
+      controller.current = null;
+      wrapper.replaceChildren();
+    };
+  }, [choose]);
+
+  // Opening, expanding or resizing the window must never leave the player off-screen.
+  useEffect(() => {
+    const settle = () => {
+      const r = box.current.getBoundingClientRect();
+      const dx = Math.max(EDGE - r.left, Math.min(0, window.innerWidth - EDGE - r.right));
+      const dy = Math.max(EDGE - r.top, Math.min(0, window.innerHeight - EDGE - r.bottom));
+      if (Math.abs(dx) > 1) animate(x, x.get() + dx, { duration: 0.2 });
+      if (Math.abs(dy) > 1) animate(y, y.get() + dy, { duration: 0.2 });
+    };
+    const observer = new ResizeObserver(settle);
+    observer.observe(box.current);
+    window.addEventListener("resize", settle);
+    return () => { observer.disconnect(); window.removeEventListener("resize", settle); };
+  }, [x, y]);
+
+  const close = () => {
+    wanted.current = false;
+    if (controller.current) controller.current.pause();
+    setOpen(false);
+    setMini(false);
+  };
 
   return (
-    <div ref={constraintsRef} style={{ position: "fixed", inset: 0, zIndex: 60, pointerEvents: "none" }}>
-      <AnimatePresence>
-        {open ? (
-          <motion.div
-            key="panel"
-            drag
-            dragConstraints={constraintsRef}
-            dragMomentum={false}
-            dragElastic={0.06}
-            initial={{ opacity: 0, y: 20, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.92 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            style={{
-              position: "absolute",
-              bottom: "20px",
-              left: "20px",
-              pointerEvents: "auto",
-              width: "min(360px, calc(100vw - 40px))",
-              background: "#121212",
-              borderRadius: "18px",
-              overflow: "hidden",
-              border: "1px solid rgba(255,255,255,0.12)",
-              boxShadow: "0 24px 70px rgba(0,0,0,0.6)",
-            }}
-          >
-            {/* Drag handle / header */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "10px 12px 10px 10px",
-                background: "#1a1917",
-                cursor: "grab",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <GripVertical size={16} color="#6f6b60" />
-                <Music size={14} color="#d97757" />
-                <span className="kicker" style={{ fontSize: "10px" }}>Trending now</span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <button
-                  onClick={() => setMini((m) => !m)}
-                  aria-label={mini ? "Expand player" : "Minimize player"}
-                  title={mini ? "Expand" : "Minimize"}
-                  style={{ background: "none", border: "none", cursor: "pointer", display: "flex", color: "#8f8b7f", padding: "4px" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = "#edebe3")}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = "#8f8b7f")}
-                >
-                  {mini ? <Maximize2 size={15} /> : <Minus size={16} />}
-                </button>
-                <button
-                  onClick={() => { setOpen(false); setMini(false); }}
-                  aria-label="Close player"
-                  title="Close"
-                  style={{ background: "none", border: "none", cursor: "pointer", display: "flex", color: "#8f8b7f", padding: "4px" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = "#edebe3")}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = "#8f8b7f")}
-                >
-                  <X size={16} />
-                </button>
-              </div>
+    <div ref={bounds} className="player-bounds">
+      <motion.div
+        ref={box}
+        className="player"
+        style={{ x, y }}
+        drag
+        dragConstraints={bounds}
+        dragMomentum={false}
+        dragElastic={0.05}
+        onPointerDownCapture={() => { moved.current = false; }}
+        onDragStart={() => { moved.current = true; setDragging(true); }}
+        onDragEnd={() => setDragging(false)}
+      >
+        {!open && (
+          <button className="player-fab" onClick={() => { if (!moved.current) { setOpen(true); setMini(true); play(); } }} aria-label="Play music">
+            <Music size={17} /> Music
+          </button>
+        )}
+        {/* Stays mounted while closed, so the embed is loaded before the first click. */}
+        <div className={`player-panel${mini ? " is-mini" : ""}${open ? "" : " is-closed"}`}>
+          <div className="player-bar">
+            <GripVertical size={16} />
+            <div className="player-tabs">
+              {SOURCES.map((item) => (
+                <button key={item.label} aria-pressed={item === source} onClick={() => choose(item)}>{item.label}</button>
+              ))}
             </div>
-
-            {/* iframe stays mounted so playback never resets; height collapses for mini */}
-            <motion.div
-              animate={{ height: mini ? 80 : 380 }}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              style={{ overflow: "hidden" }}
-            >
+            <button onClick={() => setMini((m) => !m)} aria-label={mini ? "Expand player" : "Minimize player"}>
+              {mini ? <Maximize2 size={15} /> : <Minus size={16} />}
+            </button>
+            <button onClick={close} aria-label="Close player"><X size={16} /></button>
+          </div>
+          {/* One embed in both sizes, so playback continues. Spotify swaps to its own compact layout at 80px. */}
+          <div className="player-embed" style={{ height: mini ? 80 : source.full, pointerEvents: dragging ? "none" : "auto" }}>
+            <div ref={host} hidden={blocked} />
+            {blocked && (
               <iframe
                 title="Spotify player"
-                src={PLAYLIST_SRC}
-                width="100%"
-                height="380"
-                frameBorder="0"
-                allowFullScreen
+                src={`https://open.spotify.com/embed/${source.uri.split(":").slice(1).join("/")}?theme=0`}
                 allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                style={{ display: "block" }}
               />
-            </motion.div>
-          </motion.div>
-        ) : (
-          <motion.button
-            key="fab"
-            drag
-            dragConstraints={constraintsRef}
-            dragMomentum={false}
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            onClick={() => setOpen(true)}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
-            aria-label="Open music player"
-            style={{
-              position: "absolute",
-              bottom: "20px",
-              left: "20px",
-              pointerEvents: "auto",
-              display: "flex",
-              alignItems: "center",
-              gap: "9px",
-              background: "#d97757",
-              color: "#1a1917",
-              border: "none",
-              cursor: "pointer",
-              padding: "13px 20px",
-              borderRadius: "999px",
-              fontSize: "14px",
-              fontWeight: 600,
-              boxShadow: "0 12px 34px rgba(217,119,87,0.4)",
-            }}
-          >
-            <motion.span animate={{ rotate: [0, 12, -8, 0] }} transition={{ duration: 2, repeat: Infinity }} style={{ display: "flex" }}>
-              <Music size={17} />
-            </motion.span>
-            Music
-          </motion.button>
-        )}
-      </AnimatePresence>
+            )}
+          </div>
+        </div>
+      </motion.div>
     </div>
   );
 };

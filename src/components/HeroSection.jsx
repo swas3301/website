@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, ArrowDown, Github, Sparkles } from "lucide-react";
-import { profileData } from "@/data/mock";
+import React, { useCallback, useState, useEffect, useRef } from "react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { ArrowRight, Github } from "lucide-react";
+import { profileData, projectsData, skillsData } from "@/data/mock";
+import { createFrescoScene, loadFresco, UI_REVEAL_AT } from "@/lib/frescoScene";
+import { introTime, play, startIntro, stopIntro } from "@/lib/sound";
 
 const RotatingRole = ({ roles }) => {
   const [i, setI] = useState(0);
@@ -10,178 +12,169 @@ const RotatingRole = ({ roles }) => {
     return () => clearInterval(t);
   }, [roles.length]);
   return (
-    <span style={{ position: "relative", display: "inline-block" }}>
-      <motion.span
-        key={i}
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="accent-gradient"
-        style={{ fontWeight: 600 }}
-      >
-        {roles[i]}
-      </motion.span>
-    </span>
+    <motion.span key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="hero-role">
+      {roles[i]}
+    </motion.span>
   );
 };
 
-const badges = [
-  { label: "Rust", top: "4%", left: "-6%", rot: "-8deg", delay: "0s" },
-  { label: "Solidity", top: "26%", right: "-10%", rot: "6deg", delay: "0.8s" },
-  { label: "Web3", bottom: "20%", left: "-10%", rot: "5deg", delay: "1.6s" },
-  { label: "Python", bottom: "2%", right: "-4%", rot: "-6deg", delay: "2.2s" },
-];
+const Loader = () => (
+  <div className="intro-ticks" role="status" aria-label="Loading">
+    {Array.from({ length: 11 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.08}s` }} />)}
+  </div>
+);
 
-const HeroSection = () => {
-  const fade = (d = 0) => ({
-    initial: { opacity: 0, y: 24 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.8, delay: d, ease: [0.16, 1, 0.3, 1] },
+const STILL_BACKGROUND =
+  "linear-gradient(to bottom, rgba(26,25,23,.45), rgba(26,25,23,0) 15%, rgba(26,25,23,0) 70%, rgba(26,25,23,.4)), url(/art/creation-small.jpg)";
+
+const MIN_LOADER_MS = 900;
+const LOAD_TIMEOUT_MS = 10000;
+
+const HeroSection = ({ ready, onReady }) => {
+  const sectionRef = useRef(null);
+  const canvasRef = useRef(null);
+  const sceneRef = useRef(null);
+  const skipRef = useRef(false);
+  const [loading, setLoading] = useState(true);
+  const [still, setStill] = useState(false);
+
+  const { scrollYProgress: rawProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
+  const scrollYProgress = useTransform(rawProgress, (v) => v); // see useProgress in ScrollEffects
+  const copyOpacity = useTransform(scrollYProgress, [0, 0.28], [1, 0]);
+  const copyY = useTransform(scrollYProgress, [0, 0.3], [0, -90]);
+  const copyVisibility = useTransform(scrollYProgress, (v) => (v > 0.28 ? "hidden" : "visible"));
+  const stillOpacity = useTransform(scrollYProgress, [0.4, 0.95], [1, 0]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let poll;
+    let timeout;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Returning mid-page or preferring less motion: go straight to the site.
+    if (reduced || window.scrollY > 80) skipRef.current = true;
+
+    const fallBack = () => {
+      if (cancelled) return;
+      setStill(true);
+      setLoading(false);
+      onReady();
+    };
+    const wait = new Promise((r) => setTimeout(r, skipRef.current ? 0 : MIN_LOADER_MS));
+    const limit = new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error("Artwork timed out")), LOAD_TIMEOUT_MS);
+    });
+
+    Promise.race([Promise.all([loadFresco(), wait]), limit])
+      .then(([images]) => {
+        if (cancelled) return;
+        sceneRef.current = createFrescoScene(canvasRef.current, images, {
+          interactive: !reduced,
+          introTime,
+          onTouch: (time) => play("spark", { every: 900, dur: 0.7, flickerAt: time, level: (s) => 1 - s / 0.7 }),
+          onBurnAway: () => play("burn", { every: 2000, dur: 1.6 }),
+          onFail: fallBack,
+          getScroll: () => {
+            const el = sectionRef.current;
+            return el ? window.scrollY / Math.max(1, el.offsetHeight - window.innerHeight) : 0;
+          },
+        });
+        if (skipRef.current) sceneRef.current.skip();
+        else startIntro(sceneRef.current.time);
+        setLoading(false);
+        poll = setInterval(() => {
+          if (sceneRef.current.time() < UI_REVEAL_AT) return;
+          clearInterval(poll);
+          onReady();
+        }, 60);
+      })
+      .catch((err) => {
+        console.warn("Falling back to still artwork:", err.message);
+        fallBack();
+      })
+      .finally(() => clearTimeout(timeout));
+
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+      clearTimeout(timeout);
+      stopIntro();
+      sceneRef.current?.destroy();
+      sceneRef.current = null;
+    };
+  }, [onReady]);
+
+  const skip = useCallback(() => {
+    skipRef.current = true;
+    sceneRef.current?.skip();
+    stopIntro();
+  }, []);
+
+  // Hold the page still while the intro plays; any key skips it.
+  useEffect(() => {
+    if (ready) return undefined;
+    const root = document.documentElement;
+    root.style.overflow = "hidden";
+    const onKey = (e) => { if (["Escape", "Enter", " "].includes(e.key)) skip(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      root.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [ready, skip]);
+
+  const rise = (delay) => ({
+    initial: { opacity: 0, y: 34 },
+    animate: ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 34 },
+    transition: { duration: 0.9, delay, ease: [0.16, 1, 0.3, 1] },
   });
+  const languages = skillsData.categories.find((c) => c.name === "Languages").items.length;
 
   return (
-    <section id="top" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", padding: "120px 32px 80px", overflow: "hidden" }}>
-      {/* animated aurora background */}
-      <div className="aurora aurora-1" style={{ top: "6%", right: "4%" }} />
-      <div className="aurora aurora-2" style={{ bottom: "2%", left: "8%" }} />
-      <div className="aurora aurora-3" style={{ top: "40%", left: "42%" }} />
-      <div className="grid-overlay" />
+    <section id="top" ref={sectionRef} className="hero">
+      <div className="hero-stage">
+        {still
+          ? <motion.div className="hero-still" style={{ opacity: stillOpacity, backgroundImage: STILL_BACKGROUND }} />
+          : <canvas ref={canvasRef} className="hero-canvas" role="img" aria-label="Michelangelo's Creation of Adam" />}
 
-      <div className="hero-grid" style={{ maxWidth: "1200px", margin: "0 auto", width: "100%", display: "grid", gridTemplateColumns: "1fr", gap: "64px", position: "relative", zIndex: 2 }}>
-        {/* Left content */}
-        <div style={{ maxWidth: "720px" }}>
-          <motion.div {...fade(0)} style={{ display: "inline-flex", alignItems: "center", gap: "10px", marginBottom: "28px", padding: "7px 14px 7px 12px", borderRadius: "999px", background: "rgba(217,119,87,0.08)", border: "1px solid rgba(217,119,87,0.2)" }}>
-            <span style={{ position: "relative", width: "8px", height: "8px", borderRadius: "50%", background: "#5bbf7b" }} className="pulse-ring" />
-            <span className="kicker" style={{ fontSize: "11px" }}>Available for work</span>
-          </motion.div>
+        {loading && <Loader />}
+        {!ready && <button className="intro-skip font-mono" onClick={skip}>Skip intro</button>}
 
-          <motion.h1 {...fade(0.08)} className="font-display" style={{ fontSize: "clamp(44px, 7vw, 88px)", lineHeight: 1.0, fontWeight: 700, color: "#f4f2ea", margin: 0 }}>
-            Building secure,
-            <br />
-            thoughtful <span className="accent-gradient">systems</span>.
-          </motion.h1>
-
-          <motion.p {...fade(0.16)} style={{ marginTop: "28px", fontSize: "clamp(18px, 2.2vw, 22px)", lineHeight: 1.6, color: "#b2aea2", maxWidth: "560px" }}>
-            I'm <span style={{ color: "#edebe3", fontWeight: 600 }}>swas3301</span> — a{" "}
-            <RotatingRole roles={profileData.roles} /> crafting crypto-integrated products, from e-commerce
-            platforms to full-scale Web3 applications.
-          </motion.p>
-
-          <motion.div {...fade(0.24)} style={{ marginTop: "40px", display: "flex", flexWrap: "wrap", gap: "16px" }}>
-            <button
-              onClick={() => document.querySelector("#projects")?.scrollIntoView({ behavior: "smooth" })}
-              style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "#d97757", color: "#1a1917", border: "none", cursor: "pointer", padding: "16px 28px", borderRadius: "999px", fontSize: "16px", fontWeight: 600, transition: "all 0.25s ease" }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = "#e8906f"; e.currentTarget.style.transform = "translateY(-2px)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = "#d97757"; e.currentTarget.style.transform = "translateY(0)"; }}
-            >
-              View my work <ArrowRight size={18} />
-            </button>
-            <a
-              href={profileData.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ display: "inline-flex", alignItems: "center", gap: "10px", textDecoration: "none", background: "transparent", color: "#edebe3", border: "1px solid rgba(255,255,255,0.16)", cursor: "pointer", padding: "16px 28px", borderRadius: "999px", fontSize: "16px", fontWeight: 500, transition: "all 0.25s ease" }}
-              onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(217,119,87,0.5)")}
-              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.16)")}
-            >
-              <Github size={18} /> GitHub
-            </a>
-          </motion.div>
-
-          <motion.div {...fade(0.32)} style={{ marginTop: "60px", display: "flex", gap: "48px", flexWrap: "wrap" }}>
-            {[{ k: "6+", v: "Shipped projects" }, { k: "11", v: "Languages" }, { k: "Web3", v: "Focus area" }].map((s) => (
-              <div key={s.v}>
-                <div className="font-display" style={{ fontSize: "34px", fontWeight: 700, color: "#edebe3" }}>{s.k}</div>
-                <div style={{ fontSize: "13px", color: "#8f8b7f", marginTop: "2px" }}>{s.v}</div>
-              </div>
-            ))}
-          </motion.div>
-        </div>
-
-        {/* Right visual — GitHub card + floating badges */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.9, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="hero-visual"
-          style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center" }}
-        >
-          <div className="float-soft" style={{ position: "relative", width: "320px", maxWidth: "88vw" }}>
-            {/* main card */}
-            <div style={{ position: "relative", padding: "32px", borderRadius: "28px", background: "linear-gradient(160deg, #262320, #1d1b18)", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 30px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)", zIndex: 2 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "22px" }}>
-                <span className="font-mono" style={{ fontSize: "12px", color: "#8f8b7f" }}>@swas3301</span>
-                <Github size={20} color="#d97757" />
-              </div>
-
-              <div style={{ position: "relative", width: "fit-content", margin: "0 auto 22px" }}>
-                <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(217,119,87,0.3)", filter: "blur(26px)", transform: "scale(1.2)" }} />
-                <img src={profileData.image} alt="swas3301" style={{ position: "relative", width: "116px", height: "116px", borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(217,119,87,0.45)" }} />
-              </div>
-
-              <div className="font-display" style={{ textAlign: "center", fontSize: "26px", fontWeight: 700, color: "#f4f2ea" }}>{profileData.name}</div>
-              <div style={{ textAlign: "center", fontSize: "13px", color: "#8f8b7f", marginTop: "4px" }}>Security Research · Web3</div>
-
-              <div style={{ display: "flex", justifyContent: "center", gap: "28px", margin: "22px 0", paddingTop: "20px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-                {[{ k: "8", v: "Repos" }, { k: "11", v: "Langs" }, { k: "3", v: "Followers" }].map((s) => (
-                  <div key={s.v} style={{ textAlign: "center" }}>
-                    <div className="font-display" style={{ fontSize: "20px", fontWeight: 700, color: "#d97757" }}>{s.k}</div>
-                    <div className="font-mono" style={{ fontSize: "10px", color: "#8f8b7f", marginTop: "2px" }}>{s.v}</div>
-                  </div>
-                ))}
-              </div>
-
-              <a
-                href={profileData.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", textDecoration: "none", background: "rgba(217,119,87,0.12)", color: "#e8906f", border: "1px solid rgba(217,119,87,0.3)", borderRadius: "12px", padding: "12px", fontSize: "14px", fontWeight: 600, transition: "all 0.25s ease" }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(217,119,87,0.2)")}
-                onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(217,119,87,0.12)")}
-              >
-                <Github size={16} /> View GitHub profile
+        <motion.div className="hero-copy" style={{ opacity: copyOpacity, y: copyY, visibility: copyVisibility }}>
+          <div>
+            <motion.h1 {...rise(0)} className="font-display hero-title">
+              Building secure,<br />thoughtful <span>systems</span>.
+            </motion.h1>
+            <motion.p {...rise(0.1)} className="hero-lede">
+              I'm <strong>{profileData.name}</strong>, a <RotatingRole roles={profileData.roles} /><br />
+              building crypto products, from e-commerce to full-scale Web3.
+            </motion.p>
+            <motion.div {...rise(0.2)} className="hero-actions">
+              <button className="btn btn-solid" onClick={() => document.querySelector("#projects")?.scrollIntoView({ behavior: "smooth" })}>
+                View my work <ArrowRight size={18} />
+              </button>
+              <a className="btn btn-line" href={profileData.github} target="_blank" rel="noopener noreferrer">
+                <Github size={18} /> GitHub
               </a>
-            </div>
-
-            {/* floating tech badges */}
-            {badges.map((b) => (
-              <div
-                key={b.label}
-                className="badge-float font-mono"
-                style={{
-                  position: "absolute",
-                  top: b.top, bottom: b.bottom, left: b.left, right: b.right,
-                  "--rot": b.rot,
-                  animationDelay: b.delay,
-                  background: "rgba(32,30,27,0.9)",
-                  backdropFilter: "blur(8px)",
-                  border: "1px solid rgba(217,119,87,0.25)",
-                  borderRadius: "10px",
-                  padding: "8px 14px",
-                  fontSize: "13px",
-                  color: "#e8dfd3",
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.4)",
-                  zIndex: 3,
-                  transform: `rotate(${b.rot})`,
-                }}
-              >
-                {b.label}
-              </div>
-            ))}
-
-            {/* sparkle accent */}
-            <div className="badge-float" style={{ position: "absolute", top: "-8%", right: "16%", animationDelay: "1.1s", zIndex: 3 }}>
-              <Sparkles size={22} color="#e8a06f" />
-            </div>
+            </motion.div>
           </div>
+
+          <motion.a {...rise(0.3)} className="gh-card" href={profileData.github} target="_blank" rel="noopener noreferrer" aria-label="Open swas3301 on GitHub">
+            <div className="gh-top">
+              <img src={profileData.image} alt="" />
+              <div>
+                <div className="font-display gh-name">{profileData.name}</div>
+                <div className="gh-sub">Security research, Web3</div>
+              </div>
+              <Github size={22} className="gh-mark" />
+            </div>
+            <dl className="gh-stats">
+              {[["8", "Repos"], [languages, "Languages"], [projectsData.length, "Projects"]].map(([k, v]) => (
+                <div key={v}><dd className="font-display">{k}</dd><dt>{v}</dt></div>
+              ))}
+            </dl>
+          </motion.a>
         </motion.div>
       </div>
-
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} style={{ position: "absolute", bottom: "32px", left: "50%", transform: "translateX(-50%)", zIndex: 2 }}>
-        <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 1.8, repeat: Infinity }}>
-          <ArrowDown size={22} color="#6f6b60" />
-        </motion.div>
-      </motion.div>
     </section>
   );
 };

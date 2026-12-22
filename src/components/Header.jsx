@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import { Volume2, VolumeX } from "lucide-react";
+import { isSoundOn, onSoundChange, setSound } from "@/lib/sound";
 
 const navItems = [
   { label: "About", href: "#about" },
@@ -11,6 +13,8 @@ const navItems = [
 const Header = () => {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [sound, setSoundState] = useState(isSoundOn);
+  useEffect(() => onSoundChange(setSoundState), []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -57,7 +61,7 @@ const Header = () => {
             background: "none",
             border: "none",
             cursor: "pointer",
-            color: "#edebe3",
+            color: "#f1e7d3",
             fontSize: "22px",
             fontWeight: 600,
             letterSpacing: "-0.02em",
@@ -66,7 +70,10 @@ const Header = () => {
           swas<span style={{ color: "#d97757" }}>3301</span>
         </button>
 
-        <nav style={{ display: "flex", alignItems: "center", gap: "36px" }} className="hidden md:flex">
+        <button className="sound-toggle" onClick={() => setSound(!sound)} aria-pressed={sound} aria-label="Sound effects" title={sound ? "Mute sound effects" : "Turn on sound effects"}>
+          {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+        </button>
+        <nav style={{ gap: "36px" }} className="hidden md:flex items-center">
           {navItems.map((item) => (
             <button
               key={item.label}
@@ -76,13 +83,13 @@ const Header = () => {
                 background: "none",
                 border: "none",
                 cursor: "pointer",
-                color: "#b8b4a8",
+                color: "#d8cfbd",
                 fontSize: "15px",
                 fontWeight: 500,
                 transition: "color 0.25s ease",
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = "#edebe3")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "#b8b4a8")}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "#f1e7d3")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = "#d8cfbd")}
             >
               {item.label}
             </button>
@@ -110,12 +117,13 @@ const Header = () => {
         {/* Mobile toggle */}
         <button
           onClick={() => setOpen(!open)}
-          className="md:hidden"
+          className="flex flex-col md:hidden"
           aria-label="Menu"
-          style={{ background: "none", border: "none", cursor: "pointer", color: "#edebe3", display: "flex", flexDirection: "column", gap: "5px" }}
+          aria-expanded={open}
+          style={{ background: "none", border: "none", cursor: "pointer", padding: "10px 0", gap: "5px" }}
         >
-          <span style={{ width: "24px", height: "2px", background: "#edebe3", display: "block" }} />
-          <span style={{ width: "24px", height: "2px", background: "#edebe3", display: "block" }} />
+          <span style={{ width: "24px", height: "2px", background: "#f1e7d3", display: "block" }} />
+          <span style={{ width: "24px", height: "2px", background: "#f1e7d3", display: "block" }} />
         </button>
       </div>
 
@@ -123,14 +131,14 @@ const Header = () => {
         <motion.nav
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
-          className="md:hidden"
-          style={{ background: "rgba(26,25,23,0.97)", padding: "12px 32px 24px", display: "flex", flexDirection: "column", gap: "4px" }}
+          className="flex flex-col md:hidden"
+          style={{ background: "rgba(26,25,23,0.97)", padding: "12px 32px 24px", gap: "4px" }}
         >
           {navItems.map((item) => (
             <button
               key={item.label}
               onClick={() => go(item.href)}
-              style={{ background: "none", border: "none", textAlign: "left", cursor: "pointer", color: "#b8b4a8", fontSize: "17px", fontWeight: 500, padding: "12px 0" }}
+              style={{ background: "none", border: "none", textAlign: "left", cursor: "pointer", color: "#d8cfbd", fontSize: "17px", fontWeight: 500, padding: "12px 0" }}
             >
               {item.label}
             </button>
