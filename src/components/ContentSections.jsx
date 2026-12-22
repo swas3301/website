@@ -1,8 +1,8 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
-import { ScrollWords, TiltIn } from "@/components/ScrollEffects";
-import { profileData, skillsData, projectsData, marqueeWords } from "@/data/mock";
+import { ScrollWords } from "@/components/ScrollEffects";
+import Gallery from "@/components/Gallery";
+import { profileData, skillsData, marqueeWords } from "@/data/mock";
 
 const fadeUp = {
   initial: { opacity: 0, y: 28 },
@@ -118,50 +118,11 @@ export const SkillsSection = () => (
 );
 
 /* ───────────────── Projects ───────────────── */
-const statusColor = (s) =>
-  s === "Active" ? "#8fae7a" : s === "In Development" ? "#d9a757" : "#a0b4c8";
-
 export const ProjectsSection = () => (
-  <section id="projects" style={{ padding: "120px 0" }}>
+  <section id="projects" className="projects">
     <div style={wrap}>
       <SectionHead title="Things I've built" accent="built" />
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))", gap: "22px" }}>
-        {projectsData.map((p, i) => {
-          const Card = p.url ? "a" : "article";
-          return (
-          <TiltIn key={p.id} offset={(i % 3) * 0.12}>
-          <Card
-            {...(p.url ? { href: p.url, target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="card-lift project-card"
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "20px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: statusColor(p.status) }} />
-                <span className="font-mono" style={{ fontSize: "12px", color: "#a0b4c8" }}>{p.category} / {p.status}</span>
-              </div>
-              {p.url && <ArrowUpRight size={20} color="#8ea9c4" />}
-            </div>
-
-            <h3 className="font-display" style={{ fontSize: "24px", fontWeight: 600, color: "#f1e7d3", margin: "0 0 12px", lineHeight: 1.2 }}>
-              {p.title}
-            </h3>
-            <p style={{ fontSize: "15px", lineHeight: 1.65, color: "#b0a695", marginBottom: "22px" }}>
-              {p.description}
-            </p>
-
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {p.tech.map((t) => (
-                <span key={t} className="font-mono" style={{ fontSize: "12px", color: "#cfc5b2", background: "rgba(217,119,87,0.08)", border: "1px solid rgba(217,119,87,0.15)", borderRadius: "6px", padding: "4px 10px" }}>
-                  {t}
-                </span>
-              ))}
-            </div>
-          </Card>
-          </TiltIn>
-          );
-        })}
-      </div>
+      <Gallery />
     </div>
   </section>
 );

@@ -7,7 +7,7 @@
 import { SPARK_AT, BURNT_AT, sparkFlicker } from "@/lib/frescoScene";
 
 const STORAGE_KEY = "sound-effects";
-const LEVEL = 0.55;
+const LEVEL = 0.85;
 const GESTURES = ["pointerdown", "pointerup", "keydown"];
 
 let ctx;
@@ -23,7 +23,7 @@ let on = true;
 try { on = localStorage.getItem(STORAGE_KEY) !== "off"; } catch { /* storage blocked */ }
 
 const applyLevel = () => {
-  if (master) master.gain.setTargetAtTime(on ? LEVEL * (ducked ? 0.45 : 1) : 0, ctx.currentTime, 0.05);
+  if (master) master.gain.setTargetAtTime(on ? LEVEL * (ducked ? 0.8 : 1) : 0, ctx.currentTime, 0.05);
 };
 
 const init = () => {
@@ -139,9 +139,9 @@ const EFFECTS = {
     gate.connect(bus);
     for (let s = 0; s < dur; s += 1 / 60) gate.gain.setValueAtTime(level(s) * sparkFlicker(flickerAt + s), t + s);
     gate.gain.setValueAtTime(0, t + dur);
-    tone(t, dur, { type: "sawtooth", from: 100, to: 118, points: [[0.01, 0.13], [dur, 0.13]], out: gate });
+    tone(t, dur, { type: "sawtooth", from: 100, to: 118, points: [[0.01, 0.05], [dur, 0.05]], out: gate });
     noise(t, dur, { type: "highpass", from: 3200, points: [[0.01, 0.2], [dur, 0.2]], out: gate });
-    crackle(t, dur, Math.round(dur * 26), 0.45, gate);
+    crackle(t, dur, Math.round(dur * 34), 0.6, gate);
   },
   // Ignition thump, a rush of air, then embers until the paint has finished burning in.
   burn: (t, { dur = 2.6 } = {}) => {

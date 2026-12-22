@@ -66,7 +66,7 @@ export const ContactSection = () => {
 
 export const Footer = () => (
   <footer className="footer">
-    <div className="font-display footer-mark">swas<span>3301</span></div>
+    <button className="font-display footer-mark" onClick={() => window.dispatchEvent(new Event("open-terminal"))} aria-label="swas3301, open terminal">swas<span>3301</span></button>
     <p>© {new Date().getFullYear()} swas3301. Artwork: Michelangelo, The Creation of Adam, c. 1512.</p>
     <button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top"><ArrowUp size={16} /></button>
   </footer>

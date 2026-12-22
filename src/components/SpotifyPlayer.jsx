@@ -37,7 +37,7 @@ const SpotifyPlayer = () => {
   const moved = useRef(false);
   const controller = useRef(null);
   const ready = useRef(false);
-  const wanted = useRef(false); // only true once the visitor asks for music
+  const wanted = useRef(true); // music starts by itself until the visitor closes the player
   const playing = useRef(false);
   const current = useRef(SOURCES[0]);
   const x = useMotionValue(0);
@@ -96,6 +96,20 @@ const SpotifyPlayer = () => {
       wrapper.replaceChildren();
     };
   }, [choose]);
+
+  // Browsers may refuse music until the visitor has interacted with the page. If so,
+  // it starts at their first click, tap or key press anywhere.
+  useEffect(() => {
+    const events = ["pointerup", "keydown"];
+    const stop = () => events.forEach((e) => window.removeEventListener(e, start));
+    const start = (e) => {
+      if (e.key === "Escape") return; // browsers don't count it as interaction
+      stop();
+      if (wanted.current && !playing.current && !box.current.contains(e.target)) play();
+    };
+    events.forEach((e) => window.addEventListener(e, start));
+    return stop;
+  }, [play]);
 
   // Opening, expanding or resizing the window must never leave the player off-screen.
   useEffect(() => {
